@@ -155,7 +155,7 @@ The map uses these symbols:
 | `) ] }` | Weapon, armour, or launcher |
 | `"`    | The Element of Yoord |
 
-A monster that cannot fight at full strength is highlighted with a different tint. Dark blue is asleep. Cyan is paralysed: it loses half its turns. Dark green is held fast by a bear trap or a scroll of hold monster. Yellow is confused or fleeing. Grey is slowed.
+A monster that cannot fight at full strength is highlighted with a different tint. Dark blue is asleep. Cyan is paralysed: it cannot act until it wears off. Dark green is held fast by a bear trap or a scroll of hold monster. Yellow is confused or fleeing. Grey is slowed.
 
 Grey tiles are places you have seen but cannot currently see. The dungeon remembers walls and corridors, but not the creatures hiding beyond your sight.
 
@@ -253,7 +253,7 @@ Zap a wand (`z`) and it spends one charge. Throw it (`t`) and it bursts where it
 Coins
 -----
 
-You do not carry coins. Stepping on one spends it on the spot, and a coin that would do nothing for you stays where it is until it would. Shoot one instead and its effect reaches you from where you stand.
+You do not carry coins. Stepping on one spends it on the spot, and a coin that would do nothing for you stays where it is until it would. Shoot one instead and it bursts, and nobody gets its effect.
 
   * Some coins are treasure and add to your score.
   * Some coins heal you, refill your magic, lift your afflictions, or restore drained strength, up to four points each.
@@ -295,7 +295,7 @@ A staff in your hand changes what your attacking spells are worth: each one cost
 
 Polymorph lends you a creature's powers until the next staircase. A potion, a wand, a ring (which rolls on its own) and two spells, Polymorph Self and Polymorph Other, all do it. You keep your own face and numbers. A shape with no hands cannot hold gear: yours comes off and stays off. `POLY` on the status line shows it. Polymorph something that is already polymorphed and one time in four it is a system shock: a monster bursts, and you are left on 1 HP. Otherwise a monster settles into a chimera, a typhon or an echidna, and you take a new shape. The ring never shocks. A ring of sustain form turns every polymorph aside, shock included.
 
-Some effects change how you act. Confusion makes movement unreliable. Blindness limits what you can see. Paralysis and sleep steal time. A medusa's gaze steals them too, by turning you to stone -- but stone is hard: while it lasts nothing gets more than a chip through you and nothing can take your last point of health, unless what is standing over you is swinging a mace or a greatclub. Haste makes you quicker; slow makes you slower. A staircase clears these effects.
+Some effects change how you act. Confusion makes movement unreliable for a while. Blindness limits what you can see. Paralysis and sleep steal a few turns outright. A medusa's gaze steals them too, by turning you to stone -- but stone is hard: while it lasts nothing gets more than a chip through you and nothing can take your last point of health, unless what is standing over you is swinging a mace or a greatclub. Haste makes you quicker; slow makes you slower. A staircase clears these effects.
 
 
 Exploring the floors

@@ -16,30 +16,30 @@
 //!   and no keyboard to ignore, so it gets [`MovementType::Confused`] or a slower
 //!   tempo instead. Each verb below does that split once, so its callers never
 //!   have to.
-//! * **Nothing wears off with time.** A player condition rides along until a
+//! * **Blindness does not wear off with time.** It rides along until a
 //!   staircase or a wand of cancellation clears it
 //!   ([`clear_player_conditions`]) — that is the bargain that makes drinking an
-//!   unidentified potion frightening. The one exception is a hold a trap lays
-//!   ([`Pinned`], [`Asleep`]), which is counted in turns from the moment it
-//!   lands (`crate::effects::tick_effects` ages it): being pinned is a stretch
-//!   of time, not a state of the body.
+//!   unidentified potion frightening. Confusion ([`CONFUSION_TURNS`]),
+//!   paralysis ([`PARALYSIS_TURNS`]) and the holds ([`Pinned`], [`Asleep`])
+//!   are counted in turns from the moment they land
+//!   (`crate::effects::tick_effects` ages them), and a staircase still clears
+//!   confusion and paralysis early.
 //! * **Every verb reports whether it took hold.** A potion thrown at a monster
 //!   only gives away what it was when something plainly happened (see
 //!   `crate::items::throwing`), and that `bool` is the answer.
 
 use bevy_ecs::prelude::*;
-use rand::Rng;
 
 use crate::components::{
     Fighter, GameLog, LogCategory, Mob, MovementType, Player, Position, Speed, SpeedKind, Viewshed,
 };
-use crate::constants::potions::PARALYSIS_LOST_TURN_CHANCE;
+use crate::constants::conditions::CONFUSION_TURNS;
+use crate::constants::potions::PARALYSIS_TURNS;
 use crate::effects::{
     Asleep, Bided, Blind, Clamped, Confused, Effects, Grant, Lifetime, Paralyzed, Petrified,
     Pinned, Polymorphed, Rooted, SeesInvisible, Stealthy, SustainsStrength, clear_floor_grants,
 };
 use crate::helpers::item_label;
-use crate::map::GameRng;
 
 // ---------------------------------------------------------------------------
 // Confusion
@@ -75,7 +75,7 @@ fn confuse_player(world: &mut World, player: Entity, line: &str, category: LogCa
     if world.get::<Confused>(player).is_some() {
         return false;
     }
-    if !crate::effects::lend(world, player, Grant::of::<Confused>(), Lifetime::Floor) {
+    if !crate::effects::hold(world, player, Grant::of::<Confused>(), CONFUSION_TURNS) {
         return false;
     }
     world
@@ -132,10 +132,11 @@ pub fn blind(world: &mut World, entity: Entity) -> bool {
 // Paralysis
 // ---------------------------------------------------------------------------
 
-/// Locks a creature's limbs: [`Paralyzed`], and nothing else. Whoever wears it
-/// forfeits a share of their turns at an otherwise normal tempo — the player
-/// through [`paralysis_forfeits_turn`], a monster through the monster round —
-/// and the renderer tints a monster as something that can't fight back properly.
+/// Locks a creature's limbs: [`Paralyzed`] for [`PARALYSIS_TURNS`], held the
+/// way sleep holds — no action of any kind until it wears off, the player
+/// through [`crate::traps::player_incapacitated`], a monster through the
+/// monster round. The renderer tints a monster as something that can't fight
+/// back.
 ///
 /// A monster the player can actually see also earns a line of its own, the same
 /// "visible only" rule `report_cure` holds a mending monster to.
@@ -143,7 +144,7 @@ pub fn paralyse(world: &mut World, entity: Entity) -> bool {
     if world.get::<Paralyzed>(entity).is_some() {
         return false;
     }
-    if !crate::effects::lend(world, entity, Grant::of::<Paralyzed>(), Lifetime::Floor) {
+    if !crate::effects::hold(world, entity, Grant::of::<Paralyzed>(), PARALYSIS_TURNS) {
         return false;
     }
     if world.get::<Player>(entity).is_none() {
@@ -159,32 +160,6 @@ pub fn paralyse(world: &mut World, entity: Entity) -> bool {
     world
         .resource_mut::<GameLog>()
         .add(strings::paralyse_player_line());
-    true
-}
-
-/// Whether paralysis eats this turn whole. Rolled **once per turn** by the input
-/// handler before a key is read, which is what makes the lost turn a turn rather
-/// than a dropped keystroke: the monsters get their move and the player gets
-/// nothing.
-pub fn paralysis_forfeits_turn(world: &mut World) -> bool {
-    let paralysed = world
-        .query_filtered::<(), (With<Player>, With<Paralyzed>)>()
-        .iter(world)
-        .next()
-        .is_some();
-    if !paralysed {
-        return false;
-    }
-    let lost = world
-        .resource_mut::<GameRng>()
-        .0
-        .gen_bool(PARALYSIS_LOST_TURN_CHANCE);
-    if !lost {
-        return false;
-    }
-    world
-        .resource_mut::<GameLog>()
-        .add(strings::paralysis_lost_turn());
     true
 }
 
@@ -500,10 +475,12 @@ fn speed_shift_message(
 // ---------------------------------------------------------------------------
 /// Everything a staircase takes off the player, and one line for each.
 ///
-/// The conditions are held for [`Lifetime::Floor`], so lifting them is
-/// [`clear_floor_grants`] and nothing else — the same machinery a potion of
-/// see invisible has always used. All this adds is the sentence, worked out by
-/// asking what the player held before and what they hold after.
+/// Most conditions are held for [`Lifetime::Floor`], so lifting them is
+/// [`clear_floor_grants`] — the same machinery a potion of see invisible has
+/// always used. Confusion and paralysis run on a clock instead, so their
+/// timed entries are revoked here too: a staircase still clears them early.
+/// All the rest is the sentence, worked out by asking what the player held
+/// before and what they hold after.
 pub fn clear_player_conditions(world: &mut World, player: Entity) {
     let mut lifted: Vec<&str> = Vec::new();
 
@@ -528,6 +505,14 @@ pub fn clear_player_conditions(world: &mut World, player: Entity) {
         )))
         .collect();
     let before: Vec<bool> = named.iter().map(|(g, _)| g.probe(world, player)).collect();
+
+    let timed: Vec<&'static str> = AFFLICTIONS
+        .iter()
+        .filter_map(|a| a.effect.effect_id())
+        .collect();
+    crate::effects::revoke_matching(world, player, |h| {
+        matches!(h.lifetime, Lifetime::Turns(_)) && timed.contains(&h.id)
+    });
 
     {
         let lent_beyond_the_floor: Vec<&'static str> = world

@@ -18,7 +18,7 @@ use rand::Rng;
 use rand_chacha::ChaCha12Rng;
 use std::collections::HashSet;
 
-use crate::catalog::{COINS, PROGRESSION_ITEMS, spawn_element_of_yoord};
+use crate::catalog::{COINS, POTIONS, PROGRESSION_ITEMS, spawn_element_of_yoord};
 use crate::components::*;
 use crate::constants::population::{
     BATTLEFIELD_ITEM_RUNS, BATTLEFIELD_MONSTER_RUNS, BEE_WORLD_ITEM_RUNS, CORRIDOR_LURKER_CHANCE,
@@ -26,7 +26,7 @@ use crate::constants::population::{
     ITEM_SLOTS_BASE, MONSTER_FILL_CHANCE_BASE, MONSTER_FILL_CHANCE_CAP,
     MONSTER_FILL_CHANCE_PER_TIER, MONSTER_SLOTS_BASE, ORDINARY_BUDGET_RUNS, PLACEMENT_TRIES,
     START_CLEARING_RADIUS, TRAP_FILL_CHANCE_BASE, TRAP_FILL_CHANCE_CAP, TRAP_FILL_CHANCE_PER_TIER,
-    TRAP_SLOTS_BASE, VAULT_ITEM_RUNS, VAULT_MONSTER_RUNS,
+    TRAP_SLOTS_BASE, VAULT_ITEM_RUNS, VAULT_MONSTER_RUNS, ZOO_COIN_SHARE, ZOO_LOOT_CHANCE,
 };
 use crate::constants::progression::DIFFICULTY_TIER_LAST_DEPTH;
 
@@ -240,6 +240,30 @@ fn scatter_coins(
     }
 }
 
+/// Scatters a coin or a potion on [`ZOO_LOOT_CHANCE`] of a zoo's free tiles —
+/// a coin [`ZOO_COIN_SHARE`] of the time — so the crowd guards something
+/// worth the fight. A tile that already holds an item is passed over.
+fn litter_zoo(
+    world: &mut World,
+    free: &[(u16, u16)],
+    occupied: &HashSet<(u16, u16)>,
+    items: &mut HashSet<(u16, u16)>,
+    rng: &mut ChaCha12Rng,
+    depth: u8,
+) {
+    for &(x, y) in free {
+        if occupied.contains(&(x, y)) || items.contains(&(x, y)) || !rng.gen_bool(ZOO_LOOT_CHANCE) {
+            continue;
+        }
+        items.insert((x, y));
+        let pos = Position { x, y };
+        match rng.gen_bool(ZOO_COIN_SHARE) {
+            true => roll_one(world, rng, depth, pos, COINS),
+            false => roll_one(world, rng, depth, pos, POTIONS),
+        };
+    }
+}
+
 /// Fills every room `build_tiles` rolled a [`SpecialRoom`] kind for,
 /// reading the kind straight off the [`Map`] resource at the room's first
 /// floor tile. Every tile claimed here goes into `occupied` first, so the
@@ -285,6 +309,7 @@ fn populate_special_rooms(
                         roll_item(world, rng, depth, Position { x, y });
                     }
                 }
+                litter_zoo(world, &free, occupied, items, rng, depth);
                 for (x, y) in free {
                     if occupied.insert((x, y)) {
                         let def = pick_species(rng, (x, y));

@@ -4,4 +4,5 @@ mod agents;
 mod autoexplore;
 mod autofight;
 mod creature_casts;
+mod out_of_view;
 mod stale_attack;

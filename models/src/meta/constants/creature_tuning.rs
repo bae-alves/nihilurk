@@ -181,6 +181,10 @@ pub mod conditions {
     /// While the player is confused, the odds that any one step goes off in a
     /// random direction instead of the intended one.
     pub const CONFUSION_STUMBLE_CHANCE: f64 = 0.5;
+
+    /// How many turns the player stays confused before their head clears on
+    /// its own. A staircase or a wand of cancellation still clears it sooner.
+    pub const CONFUSION_TURNS: u32 = 10;
 }
 
 // ===========================================================================

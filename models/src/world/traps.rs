@@ -87,7 +87,7 @@ use crate::constants::traps::{
     TRAP_DAMAGE_TIER_LAST_DEPTH, TRICK_SHOT_DAMAGE_DICE, TRICK_SHOT_DAMAGE_SIDES,
     TRICK_SHOT_RADIUS,
 };
-use crate::effects::{Asleep, Grant, Petrified, Pinned};
+use crate::effects::{Asleep, Grant, Paralyzed, Petrified, Pinned};
 use crate::helpers::{
     Hit, apply_damage, apply_hit, leave_smoke, leave_tinted_smoke, player_sees, roll_dice,
     spill_blood, stand_in, total_armor_plus,
@@ -248,11 +248,13 @@ fn thrash(world: &mut World, victim: Entity, line: &'static str) {
 }
 
 /// Whether the player is unable to take *any* action this turn — asleep in
-/// gas, or standing as stone under a medusa's gaze. A bear trap does **not**
-/// count: it blocks movement only (the engine still reads a key, so the player
-/// can strike or thrash).
+/// gas, paralysed, or standing as stone under a medusa's gaze. A bear trap
+/// does **not** count: it blocks movement only (the engine still reads a key,
+/// so the player can strike or thrash).
 pub fn player_incapacitated(world: &mut World) -> bool {
-    player_held_by(world, Grant::of::<Asleep>()) || player_held_by(world, Grant::of::<Petrified>())
+    player_held_by(world, Grant::of::<Asleep>())
+        || player_held_by(world, Grant::of::<Paralyzed>())
+        || player_held_by(world, Grant::of::<Petrified>())
 }
 
 /// Everything a floor trap needs. Deliberately has no [`Item`] — traps are not
@@ -827,8 +829,8 @@ pub fn things_in<C: Component>(
 /// whole of "what happens where the missile lands", so a thrown dagger, a
 /// loosed arrow and a wand's blast all get the same answers.
 ///
-/// `shooter` is whoever loosed it, and matters for exactly one of the three
-/// answers: a coin pays its effect to them.
+/// `shooter` is whoever loosed it, carried through so a chain reaction knows
+/// whose shot it was. A shot coin pays its effect to nobody.
 ///
 /// A trap still [`Hidden`] is passed straight over. This is the *aimed* shot,
 /// and you cannot aim at a mechanism nobody has found — the shot would be the
@@ -867,7 +869,7 @@ pub fn detonate_at(world: &mut World, pos: Position, shooter: Option<Entity>) ->
 pub enum TrickShot {
     /// A trap the player already knew about went off.
     Trap,
-    /// A coin or other pickup went off, paying its effect to the shooter.
+    /// A coin or other pickup went off. Its effect goes to nobody.
     Pickup,
     /// A potion on the floor shattered over the area around it.
     Potion,

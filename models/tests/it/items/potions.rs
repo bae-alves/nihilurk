@@ -151,28 +151,54 @@ fn haste_overflows_and_the_stairs_wash_it_out() {
 }
 
 #[test]
-fn paralysis_costs_you_turns_but_not_tempo_until_a_staircase() {
+fn paralysis_holds_you_like_sleep_until_it_wears_off() {
     let mut w = test_world(3);
     let p = player(&mut w);
 
     quaff(&mut w, p, "potion of paralysis");
-    assert!(w.get::<Paralyzed>(p).is_some());
+    assert!(player_incapacitated(&mut w), "no action of any kind");
     assert_eq!(w.get::<Speed>(p).unwrap().kind, SpeedKind::Normal);
 
-    // Over many turns the coin flip eats some of them but not all.
-    let lost = (0..200).filter(|_| paralysis_forfeits_turn(&mut w)).count();
-    assert!(
-        (40..160).contains(&lost),
-        "about half of 200 turns should go (got {lost})"
-    );
+    for _ in 0..models::constants::potions::PARALYSIS_TURNS {
+        assert!(player_incapacitated(&mut w));
+        tick_effects(&mut w);
+    }
+    assert!(w.get::<Paralyzed>(p).is_none());
+    assert!(!player_incapacitated(&mut w), "and the limbs answer again");
+}
+
+#[test]
+fn a_staircase_lifts_paralysis_and_confusion_before_they_run_out() {
+    let mut w = test_world(3);
+    let p = player(&mut w);
+    quaff(&mut w, p, "potion of paralysis");
+    quaff(&mut w, p, "potion of confusion");
 
     descend(&mut w, p);
     assert!(w.get::<Paralyzed>(p).is_none());
-    assert_eq!(w.get::<Speed>(p).unwrap().kind, SpeedKind::Normal);
+    assert!(w.get::<Confused>(p).is_none());
+    for _ in 0..models::constants::conditions::CONFUSION_TURNS {
+        tick_effects(&mut w);
+    }
+    assert!(w.get::<Paralyzed>(p).is_none());
+    assert!(w.get::<Confused>(p).is_none());
+}
+
+#[test]
+fn confusion_wears_off_on_its_own() {
+    let mut w = test_world(3);
+    let p = player(&mut w);
+    quaff(&mut w, p, "potion of confusion");
+
+    for _ in 1..models::constants::conditions::CONFUSION_TURNS {
+        tick_effects(&mut w);
+    }
     assert!(
-        !paralysis_forfeits_turn(&mut w),
-        "and no more turns are lost"
+        w.get::<Confused>(p).is_some(),
+        "still reeling a turn before the end"
     );
+    tick_effects(&mut w);
+    assert!(w.get::<Confused>(p).is_none());
 }
 
 #[test]

@@ -17,7 +17,7 @@ use crate::GameRng;
 use crate::agents::{Action, Percept, Sighting, leashed, rule_set_for, think};
 use crate::components::*;
 use crate::effects::{
-    Asleep, Blind, Clamped, Paralyzed, Petrified, Phasing, Pinned, Rooted, Stealthy, Swims,
+    Asleep, Clamped, Paralyzed, Petrified, Phasing, Pinned, Rooted, Stealthy, Swims,
 };
 use crate::helpers::chebyshev;
 use crate::map::{MAP_HEIGHT, MAP_WIDTH, Map, TileType};
@@ -29,7 +29,6 @@ use std::collections::{HashMap, HashSet};
 // Defined and documented in `constants/`.
 //
 //   STEALTH_RANGE         how close a stealthy player must be to be noticed
-use crate::constants::potions::PARALYSIS_LOST_TURN_CHANCE;
 use crate::constants::rings::STEALTH_RANGE;
 
 /// Monster turn. Exclusive so it can move each mob more than once: the player is
@@ -51,15 +50,10 @@ use crate::constants::rings::STEALTH_RANGE;
 /// merely unprocessed yet — the disguise gate this loop reads for
 /// `MovementType::Ambush` depends on that being settled first.
 pub fn ai(world: &mut World) {
-    #[allow(clippy::type_complexity)]
-    let Some((player_entity, player_pos, visible_tiles, player_blind, player_faction)) = ({
-        let mut q = world
-            .query_filtered::<(Entity, &Position, &Viewshed, Option<&Blind>, &Faction), With<Player>>(
-            );
-        q.iter(world).next().map(|(e, p, v, b, f)| {
-            let seen: HashSet<(u16, u16)> = v.visible_tiles.iter().copied().collect();
-            (e, *p, seen, b.is_some(), *f)
-        })
+    let Some((player_entity, player_pos, player_faction)) = ({
+        let mut q =
+            world.query_filtered::<(Entity, &Position, &Faction), (With<Player>, With<Viewshed>)>();
+        q.iter(world).next().map(|(e, p, f)| (e, *p, *f))
     }) else {
         return;
     };
@@ -100,10 +94,7 @@ pub fn ai(world: &mut World) {
     let warded = door_ward(world, player_entity, player_pos);
     let map = world.resource::<Map>().clone();
 
-    let visible_tiles = match player_blind {
-        true => crate::visibility::visible_from(&map, &player_pos, false),
-        false => visible_tiles,
-    };
+    let visible_tiles = crate::visibility::visible_from(&map, &player_pos, false);
 
     let mut ctx = AiCtx {
         pass: 0,
@@ -163,8 +154,13 @@ struct AiCtx<'a> {
     player: Entity,
     player_pos: Position,
     player_faction: Faction,
-    /// The player's viewshed. A mob acts on what the *player* can see, which
-    /// is what keeps the floor quiet out of sight.
+    /// What the player sees from the tile they stand on now, sighted even
+    /// when they are blind. A mob acts on what the *player* can see, which
+    /// is what keeps the floor quiet out of sight. Worked out here rather
+    /// than read off their [`Viewshed`]: `visibility_system` refreshes that
+    /// at the end of the turn, so during `ai` it still holds the view from
+    /// before the player's step, and a mob in the room they just left would
+    /// see them still.
     visible: &'a HashSet<(u16, u16)>,
     /// Whether the player is currently hard to notice — a ring of stealth.
     stealthy: bool,
@@ -236,7 +232,7 @@ fn actor_positions(
     spatial
 }
 
-/// One mob's turn within a pass: forfeit if dead, asleep, stone or out of
+/// One mob's turn within a pass: forfeit if dead, asleep, paralysed, stone or out of
 /// energy; otherwise build its [`Percept`], let its rule set pick an
 /// [`Action`] ([`crate::agents::think`]) and carry that out. Returns whether it
 /// did anything — a whole idle pass ends the round.
@@ -255,19 +251,13 @@ fn step_one_mob(
     if world.get_entity(mob).is_none() || world.get::<Fighter>(mob).is_some_and(|f| f.hp <= 0) {
         return false;
     }
-    if world.get::<Asleep>(mob).is_some() || world.get::<Petrified>(mob).is_some() {
+    if world.get::<Asleep>(mob).is_some()
+        || world.get::<Paralyzed>(mob).is_some()
+        || world.get::<Petrified>(mob).is_some()
+    {
         return false;
     }
     if !can_afford_step(world, mob, ctx.pass) {
-        return false;
-    }
-    if world.get::<Paralyzed>(mob).is_some()
-        && world
-            .resource_mut::<GameRng>()
-            .0
-            .gen_bool(PARALYSIS_LOST_TURN_CHANCE)
-    {
-        spend_energy(world, mob);
         return false;
     }
     if ctx.warded
@@ -571,11 +561,11 @@ mod tests {
         assert!(!step_one_mob(&mut world, mob, &ctx, &mut HashMap::new()));
     }
 
-    /// Paralysis takes a share of a monster's turns, not all of them. Each of
-    /// the 200 tries starts the mob with a full turn of energy at the same
+    /// Paralysis holds a monster the way sleep does: every turn is lost. Each
+    /// of the 200 tries starts the mob with a full turn of energy at the same
     /// spot, so only paralysis can make it lose the turn.
     #[test]
-    fn a_paralysed_mob_loses_about_half_its_turns_at_full_tempo() {
+    fn a_paralysed_mob_loses_every_turn() {
         let mut world = World::new();
         world.insert_resource(GameRng(rand::SeedableRng::seed_from_u64(7)));
         let player = world.spawn((Player, Position { x: 20, y: 5 })).id();
@@ -609,10 +599,7 @@ mod tests {
             let mut spatial = HashMap::from([((20, 5), (player, Faction::Player))]);
             lost += !step_one_mob(&mut world, mob, &ctx, &mut spatial) as i32;
         }
-        assert!(
-            (60..140).contains(&lost),
-            "about half should go (got {lost})"
-        );
+        assert_eq!(lost, 200, "a paralysed mob never acts");
     }
 
     /// Two turns of banked energy must not buy a step and a blow in the same

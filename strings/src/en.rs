@@ -968,11 +968,7 @@ pub fn blind_player_line() -> &'static str {
 }
 
 pub fn paralyse_player_line() -> &'static str {
-    "Your limbs seize up. You can barely move!"
-}
-
-pub fn paralysis_lost_turn() -> &'static str {
-    "Your body will not answer you."
+    "Your limbs seize up. You can't move!"
 }
 
 // Const: these three rows sit in `AFFLICTIONS`, a `const` table (see
@@ -1758,7 +1754,7 @@ pub fn bide_coil() -> &'static str {
 }
 
 pub fn breathe_fire_player() -> &'static str {
-    "A gout of fl-FIREBALL!"
+    "You hurl a fireball!"
 }
 pub fn breathe_fire_mob(name: &str) -> String {
     format!("A gout of flame erupts from the {name}!")

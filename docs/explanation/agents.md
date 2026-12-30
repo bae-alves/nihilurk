@@ -56,7 +56,7 @@ The footprint comes off the spell's own row (`agents::reaches`): its blast and s
 What `ai.rs` keeps
 ------------------
 
-The clock (energy, rounds, the two passes a fast monster gets), the gates (dead, asleep, stone, a paralysed turn lost, a door the player just stepped onto) and the hands (carrying an `Action` into the world). It never decides anything. A new behaviour is a new rule or a new set in `agents.rs`, and `ai.rs` does not change.
+The clock (energy, rounds, the two passes a fast monster gets), the gates (dead, asleep, paralysed, stone, a door the player just stepped onto) and the hands (carrying an `Action` into the world). It never decides anything. A new behaviour is a new rule or a new set in `agents.rs`, and `ai.rs` does not change.
 
 `step_one_mob` in `models/src/mind/ai.rs` is the turn in order: gates, `perceive`, `rule_set_for`, `think`, `act`.
 

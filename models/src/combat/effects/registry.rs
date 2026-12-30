@@ -231,11 +231,12 @@ effects! {
     "pinned" => Pinned, ends strings::ends_pinned();
     "rooted" => Rooted, ends strings::ends_rooted();
     "clamped" => Clamped, ends strings::ends_clamped();
-    // The afflictions. Held for `Lifetime::Floor`, so a staircase lifts them
-    // through the same machinery a potion of see invisible already used.
-    "confused" => Confused;
+    // The afflictions. Blindness is held for `Lifetime::Floor`, so a staircase
+    // lifts it through the same machinery a potion of see invisible already
+    // used; confusion and paralysis run on a clock and say so when it ends.
+    "confused" => Confused, ends strings::confused_cured_line();
     "blind" => Blind;
-    "paralyzed" => Paralyzed;
+    "paralyzed" => Paralyzed, ends strings::paralyzed_cured_line();
     "detected" => Detected;
     "polymorphed" => Polymorphed;
     "polymorphitis" => Polymorphitis;

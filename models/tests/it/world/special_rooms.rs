@@ -145,7 +145,34 @@ fn a_monster_zoo_holds_a_monster_on_every_tile_and_a_floors_item_budget() {
         items += i;
     }
     let budget = models::constants::population::ITEM_SLOTS_BASE + difficulty_tier(depth) as usize;
-    assert_eq!(items, budget.min(tiles.len()));
+    assert!(items >= budget.min(tiles.len()));
+}
+
+/// A zoo pays for the fight: coins and potions lie scattered among the
+/// monsters, on top of the floor's item budget.
+#[test]
+fn a_monster_zoo_is_littered_with_coins_and_potions() {
+    let (seed, depth) = first_with(SpecialRoom::MonsterZoo);
+    let mut w = world_at(seed, depth);
+    let tiles = tiles_of(w.resource::<Map>(), SpecialRoom::MonsterZoo);
+
+    let coins = tiles
+        .iter()
+        .filter(|&&(x, y)| count_at(&mut w, x, y).2 > 0)
+        .count();
+    let potions = w
+        .query_filtered::<&Position, With<Potion>>()
+        .iter(&w)
+        .filter(|p| tiles.contains(&(p.x, p.y)))
+        .count();
+    assert!(
+        coins > 1,
+        "seed {seed} depth {depth}: {coins} coins in the zoo"
+    );
+    assert!(
+        potions > 1,
+        "seed {seed} depth {depth}: {potions} potions in the zoo"
+    );
 }
 
 #[test]

@@ -139,7 +139,8 @@ pub enum TileType {
 pub enum SpecialRoom {
     /// Entirely coin, guarded by `tier + 1` forced dragons.
     DragonHoard,
-    /// Every open tile holds a monster.
+    /// Every open tile holds a monster, with coins and potions scattered
+    /// among them.
     MonsterZoo,
     /// Entirely coin but for one tile, which holds a single apis.
     TreasureHive,

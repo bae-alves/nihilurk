@@ -33,10 +33,11 @@ pub mod potions {
     /// weaponless.
     pub const POISON_POWER_FLOOR: i32 = 1;
 
-    /// The chance a paralysed creature's turn is forfeited outright, the player's
-    /// and a monster's alike. Rolled once per turn — see
-    /// [`crate::conditions::paralysis_forfeits_turn`].
-    pub const PARALYSIS_LOST_TURN_CHANCE: f64 = 0.5;
+    /// How many turns paralysis holds its victim, player and monster alike —
+    /// no action of any kind, the same as a scroll of sleep and for as long
+    /// ([`crate::constants::scrolls::SLEEP_TURNS`]). See
+    /// [`crate::conditions::paralyse`].
+    pub const PARALYSIS_TURNS: u32 = crate::constants::scrolls::SLEEP_TURNS;
 
     /// A potion doesn't just dose whoever it hits: it breaks and spreads over
     /// this radius, the same delivery and the same reach as a thrown utility

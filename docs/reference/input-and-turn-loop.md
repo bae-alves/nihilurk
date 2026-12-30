@@ -78,7 +78,7 @@ A refusal (not on the stairs, cursed gear, a blocked charge) is logged at the ke
 The modal stack
 ----------------
 
-`process_input_and_update` owns what needs a keyboard: the turns lost with no key read (`player_incapacitated`, `paralysis_forfeits_turn`, neither while a `--MORE--` is pending) and the blocking read itself. Right before that read, `engine::ready::signal_ready` writes the ready signal when `NIHILURK_READY` is set. Everything after the key arrives is `dispatch_key`, a pure state machine over `(world, key)`, which is what makes it testable.
+`process_input_and_update` owns what needs a keyboard: the turns lost with no key read (`player_incapacitated`, not while a `--MORE--` is pending) and the blocking read itself. Right before that read, `engine::ready::signal_ready` writes the ready signal when `NIHILURK_READY` is set. Everything after the key arrives is `dispatch_key`, a pure state machine over `(world, key)`, which is what makes it testable.
 
 `dispatch_key` takes, in order: Ctrl+C (quits from every context); any other Ctrl chord (dropped); the `--MORE--` gate (only Space or Enter, except that an open offer or barter menu takes its keys first); `x`/`X`, which close whichever modal is open (`close_all_modals`) and otherwise fall through. Then exactly one context owns the key, checked in this order:
 

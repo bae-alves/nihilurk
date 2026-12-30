@@ -138,7 +138,7 @@ fn aggravate_turns_every_monster_into_a_hunter_that_closes_in_unseen() {
         3,
         MovementType::Static,
     );
-    w.get_mut::<Viewshed>(p).unwrap().visible_tiles = vec![(hero.x, hero.y)];
+    w.resource_mut::<Map>().dark.insert_range(..);
 
     let scroll = spawn_named(
         &mut w,

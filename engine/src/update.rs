@@ -15,7 +15,7 @@ use crate::input::{Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEve
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::Schedule;
 
-use crate::constants::timing::{INCAPACITATED_PAUSE_MS, TRAVEL_BLINK_MS};
+use crate::constants::timing::TRAVEL_BLINK_MS;
 use crate::screen::MAP_TOP;
 use models::*;
 use models::{GameState, components::GameLog};
@@ -170,11 +170,6 @@ pub fn process_input_and_update(world: &mut World) -> std::io::Result<bool> {
         log_view(&log.unread, width).2
     };
     if !more_pending && player_incapacitated(world) {
-        return Ok(true);
-    }
-
-    if !more_pending && !modal_open(world) && paralysis_forfeits_turn(world) {
-        std::thread::sleep(Duration::from_millis(INCAPACITATED_PAUSE_MS));
         return Ok(true);
     }
 

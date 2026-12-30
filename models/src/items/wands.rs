@@ -193,8 +193,8 @@ pub fn blast_cells(map: &Map, center: Position, radius: f32) -> Vec<(u16, u16, f
 /// the thrower included.
 ///
 /// `shooter` is whoever let it off. The blast itself does not care; the chain
-/// reaction at the end of it does — a coin caught in a blast pays its effect to
-/// whoever caused the blast, exactly as if they had shot the coin.
+/// reaction at the end of it does, carrying whose blast it was into every
+/// link. A coin caught in a blast bursts like a shot coin, and pays nobody.
 #[allow(clippy::too_many_arguments)] // one blast, and everything one is made of
 pub fn elemental_blast(
     world: &mut World,

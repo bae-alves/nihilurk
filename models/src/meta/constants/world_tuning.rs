@@ -123,6 +123,14 @@ pub mod population {
     /// item (no fill roll — deeper floors are simply richer).
     pub const ITEM_SLOTS_BASE: usize = 4;
 
+    /// The chance each zoo tile also holds a coin or a potion, on top of the
+    /// floor's item budget — the reward for fighting through the crowd.
+    pub const ZOO_LOOT_CHANCE: f64 = 0.25;
+
+    /// Of the loot [`ZOO_LOOT_CHANCE`] scatters, the share that is a coin; the
+    /// rest are potions.
+    pub const ZOO_COIN_SHARE: f64 = 0.5;
+
     /// How often a floor also hides one extra item — no glyph, no
     /// announcement — until a ring of perception turns it up, a detection
     /// finds it, or the player walks onto it. At `1.0` every floor does; lower

@@ -7,9 +7,9 @@ use super::*;
 /// A transient affliction on the **player** (a monster is confused through
 /// `MovementType::Confused` instead). Half of every walk or swing while it
 /// lasts goes off in a random direction ("You stumble foolishly"), and fast
-/// movement, auto-explore and auto-fight all refuse to run. It is treacherous:
-/// it does not wear off with time — only using a staircase or being caught by a
-/// wand of cancellation clears it (both through
+/// movement, auto-explore and auto-fight all refuse to run. It wears off after
+/// [`crate::constants::conditions::CONFUSION_TURNS`]; a staircase or a wand of
+/// cancellation clears it sooner (both through
 /// `crate::conditions::clear_player_conditions`). Shown in the HUD as `CONF`.
 #[derive(Component, Default, Clone, Copy)]
 pub struct Confused;
@@ -25,20 +25,20 @@ pub struct Confused;
 /// * The monsters are not blinded in return: [`crate::ai`](mod@crate::ai) keeps using the view
 ///   the player *would* have, so this is never a way to hide.
 ///
-/// Everything already explored stays on screen as fog-grey memory. Lifted the
-/// same two ways [`Confused`] is. Shown in the HUD as `BLND`.
+/// Everything already explored stays on screen as fog-grey memory. It does not
+/// wear off with time: only a staircase or a wand of cancellation lifts it.
+/// Shown in the HUD as `BLND`.
 ///
 /// A blinded *monster* carries `MovementType::Confused` instead — it has no
 /// viewshed to put out, so all blindness can do to it is make it grope.
 #[derive(Component, Default, Clone, Copy)]
 pub struct Blind;
-/// Limbs locked up (a potion of paralysis). Whoever wears it loses a share of
-/// their turns ([`crate::constants::potions::PARALYSIS_LOST_TURN_CHANCE`])
-/// outright, and their tempo stays as it was. The player's lost turn reads no
-/// key and the monsters move anyway; a monster's is spent in the monster
-/// round. Lifted the same two ways [`Confused`] is, shown in the HUD as
-/// `PARL`, and tinted on a monster so the player can see it can't fight back
-/// properly. See [`crate::conditions::paralyse`].
+/// Limbs locked up (a potion of paralysis). Held like [`Asleep`]: no action of
+/// any kind for [`crate::constants::potions::PARALYSIS_TURNS`]. The player's
+/// lost turn reads no key and the monsters move anyway; a monster's is spent
+/// in the monster round. Lifted early the same two ways [`Confused`] is, shown
+/// in the HUD as `PARL`, and tinted on a monster so the player can see it
+/// can't fight back. See [`crate::conditions::paralyse`].
 #[derive(Component, Default, Clone, Copy)]
 pub struct Paralyzed;
 /// A scroll of protection: no damage of any kind, however it comes. Held for
