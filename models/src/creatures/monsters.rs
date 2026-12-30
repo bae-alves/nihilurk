@@ -349,7 +349,7 @@ const SPIRIT_BOONS: &[Grant] = &[
     Grant::of::<Regenerates>(),  // G griffin, T troll
     Grant::of::<Freezing>(),     // I ice monster
     Grant::of::<VorpalTarget>(), // J jabberwock
-    Grant::of::<Undead>(),       // P phantom, W wraith, Z zombie
+    Grant::of::<Undead>(),       // P phantom, V vampire, W wraith, Z zombie
     Grant::of::<Venomous>(),     // R rattlesnake
     Grant::of::<Splits>(),       // S slime
     Grant::of::<GreenBlood>(),   // S slime
@@ -828,7 +828,7 @@ pub const BESTIARY: &[MonsterDef] = &[
 		1,
 		7,
 	)
-	.grants(&[Grant::of::<Vampiric>(), Grant::of::<ItemUser>()]),
+	.grants(&[Grant::of::<Undead>(), Grant::of::<Vampiric>(), Grant::of::<ItemUser>()]),
 	MonsterDef::row(
 		"wraith",
 		'W',
