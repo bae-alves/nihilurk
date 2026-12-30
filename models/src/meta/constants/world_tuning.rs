@@ -175,7 +175,7 @@ pub mod population {
     /// just over what an ordinary floor holds, not at the tail's edge.
     ///
     /// **If you change a budget above:** the shape of these counts moves with
-    /// it. `models/tests/it/level_feeling.rs` fails when a line stops firing or
+    /// it. `models/tests/it/world/level_feeling.rs` fails when a line stops firing or
     /// starts firing on most floors; re-cut the numbers then.
     pub const FEELING_MONSTERS: [(usize, usize); 5] = [(3, 7), (5, 19), (7, 22), (9, 27), (10, 41)];
 

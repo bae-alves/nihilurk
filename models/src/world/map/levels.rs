@@ -16,10 +16,10 @@
 //! than alphabetically, because those groups are the steps of a transition and
 //! that is the only order in which the list means anything.
 //!
-//! The block understates the coupling rather than overstating it: five more
-//! modules — `score`, `items`, `conditions`, `effects`, `magicmap` — are called
-//! fully qualified at their one call site each, which is the convention in this
-//! crate for a name used once. If you are counting seams, count those too.
+//! The block understates the coupling rather than overstating it: eight more
+//! modules — `score`, `items`, `conditions`, `effects`, `magicmap`, `spirits`,
+//! `companion`, `autoexplore` — are called fully qualified where they are used,
+//! which is the convention in this crate for a name used once or twice. If you are counting seams, count those too.
 //!
 //! That is not a split waiting to happen. **Changing floors is the one moment
 //! in nihilurk when everything is true at once**: the old floor has to stop
@@ -32,7 +32,7 @@
 //! what a moment like that looks like written down. Hiding it behind an event
 //! bus or a trait would move the coupling somewhere it could not be read.
 //!
-//! What *has* been done about it: [`transition_level`] is six named steps
+//! What *has* been done about it: [`transition_level`] is a run of named steps
 //! rather than 140 straight lines, so the ordering constraint is legible from
 //! the call site alone. If you are adding to it, add a step; do not add a
 //! paragraph to one.
@@ -44,7 +44,7 @@ use std::collections::HashSet;
 
 // Building the next floor: the tiles, the things that stand on them, and the
 // two seeds that decide each — `layout_rng` for the shape a depth always has,
-// `FxRng` for the stock it gets on this visit.
+// `content_rng` for the stock it gets on this visit.
 use super::generate::{build_floor, create_map, find_tile};
 use super::population::{difficulty_tier, populate_level};
 use super::streams::{FxRng, GameRng, RngSeed};
@@ -189,8 +189,10 @@ pub(crate) fn win_with_style(world: &mut World) {
     }
 }
 
-/// Why the player is being moved between floors — only affects the log line and
-/// whether the arrival heal applies (a trapdoor plunge does not heal).
+/// Why the player is being moved between floors — picks the log line,
+/// whether the arrival heals (a trapdoor plunge does not), whether it settles
+/// the coins' promises (only a staircase does) and whether the fall costs an
+/// item.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LevelChange {
     Stairs,
@@ -206,8 +208,9 @@ pub(crate) enum LevelChange {
 /// builds the adjacent one, repositions the player (on the up-stair when
 /// descending, on the down-stair when ascending), re-populates, adjusts
 /// [`Depth`], heals [`DESCENT_HEAL_DIVISOR`]'s share of max HP and resets the
-/// Dungeon Lord's patience. `cause` only changes the log line and — for
-/// [`LevelChange::Trapdoor`] — suppresses the arrival heal.
+/// Dungeon Lord's patience. `cause` picks the log line and what the
+/// arrival does to the player: see [`settle_arrival`] and
+/// [`lose_item_to_the_fall`].
 pub(crate) fn transition_level(world: &mut World, going_down: bool, cause: LevelChange) {
     let player = world
         .query_filtered::<Entity, With<Player>>()
@@ -441,7 +444,7 @@ fn arrival_line(cause: LevelChange, going_down: bool, depth: u8) -> String {
     }
 }
 
-/// Exclusive system, run each turn just before visibility is recomputed. Ages
+/// Exclusive system, run each turn once the dead are settled. Ages
 /// the Dungeon Lord's patience; when it runs out, a portal shunts the player to
 /// the next level — deeper on the way in, back up once they carry the Element of
 /// Yoord. On the deepest floor (without the Element) or the shallowest floor

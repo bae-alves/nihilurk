@@ -5,8 +5,8 @@
 //! such as [`Pinned`], a shifted [`Speed`]); this module is the verbs that put one
 //! on, take one off, and print the line the player reads when either happens. It exists because the same
 //! affliction arrives from several directions — a wand of light dazzles, a
-//! potion of confusion confuses, a potion of paralysis locks your limbs the way
-//! a wand of slow monster does — and none of those mechanics should each own
+//! potion of confusion confuses, an ice monster's touch locks your limbs the way
+//! a thunderbolt does — and none of those mechanics should each own
 //! their own copy of "is this the player or a monster, and what does that mean".
 //!
 //! Three rules hold for every condition here:
@@ -18,15 +18,13 @@
 //!   have to.
 //! * **Blindness does not wear off with time.** It rides along until a
 //!   staircase or a wand of cancellation clears it
-//!   ([`clear_player_conditions`]) — that is the bargain that makes drinking an
-//!   unidentified potion frightening. Confusion ([`CONFUSION_TURNS`]),
+//!   ([`clear_player_conditions`]). Confusion ([`CONFUSION_TURNS`]),
 //!   paralysis ([`PARALYSIS_TURNS`]) and the holds ([`Pinned`], [`Asleep`])
 //!   are counted in turns from the moment they land
 //!   (`crate::effects::tick_effects` ages them), and a staircase still clears
 //!   confusion and paralysis early.
-//! * **Every verb reports whether it took hold.** A potion thrown at a monster
-//!   only gives away what it was when something plainly happened (see
-//!   `crate::items::throwing`), and that `bool` is the answer.
+//! * **Every verb reports whether it took hold**, so a caller never announces
+//!   something that did not happen.
 
 use bevy_ecs::prelude::*;
 
@@ -180,14 +178,10 @@ pub fn snare(world: &mut World, victim: Entity, grant: Grant, turns: u32) -> boo
 
 /// One affliction: the effect that *is* it, and the words for lifting it.
 ///
-/// This exists because the same four conditions were written out three times
-/// — once in [`afflicted`], once in [`cure_one_condition`] and once in
-/// [`clear_player_conditions`] — in three different orders, with nothing
-/// holding the three lists in agreement. A fifth condition needed three edits
-/// and silently half-worked if it got two.
+/// [`afflicted`], [`cure_one_condition`] and [`clear_player_conditions`] all
+/// read the one table, so a new affliction is one row.
 pub struct Affliction {
-    /// The effect this condition is. Nothing here is a special component any
-    /// more; it is an ordinary [`Grant`] out of `EFFECTS`.
+    /// The effect this condition is: an ordinary [`Grant`] out of `EFFECTS`.
     pub effect: Grant,
     /// The whole sentence the player reads when it is mended.
     pub cured_line: &'static str,
@@ -359,7 +353,7 @@ fn restore_tempo(world: &mut World, entity: Entity) {
 
 /// Logs `player_line` if the mended creature is the player; for a monster the
 /// player can actually see, logs `"The {name} snaps out of {mob_noun}."`
-/// instead — a griffin, a troll or a vampire mending itself off its own
+/// instead — a griffin or a troll mending itself off its own
 /// [`Regenerates`](crate::effects::Regenerates) is the only way this branch is
 /// reached today. Reports `true` either way: something was mended whether or
 /// not anybody was told about it.
@@ -410,7 +404,7 @@ pub fn shift_entity_speed(world: &mut World, victim: Entity, faster: bool) -> bo
     set_speed(world, victim, target, faster)
 }
 
-/// A potion of haste or the haste self spell: the same step as the wand
+/// The haste self spell: the same step as the wand
 /// ([`shift_entity_speed`]), so every haste overflows or saturates alike.
 /// Returns whether the tempo actually moved.
 pub fn hasten(world: &mut World, victim: Entity) -> bool {

@@ -89,8 +89,9 @@ pub struct Fighter {
 #[derive(Component)]
 pub struct Blood;
 
-/// The player's pool of magic points. Shown in the HUD as `Ma points/max_points`
-/// alongside `HP`. Every run starts with a full pool (see
+/// A caster's pool of magic points: the player's, or a monster's that is born
+/// with spells. The player's is shown in the HUD as `Ma points/max_points`
+/// alongside `HP`, and every run starts with it full (see
 /// [`crate::initialize_world`]).
 #[derive(Component, Clone, Copy, Serialize, Deserialize)]
 pub struct Magic {

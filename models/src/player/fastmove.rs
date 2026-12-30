@@ -7,8 +7,8 @@
 //! back to back and only repaints once the run is over, so it reads as a single
 //! jump. Each step still costs exactly one turn.
 //!
-//! Like [`crate::autoexplore`], the helpers here are pure — they only read the
-//! world. The engine owns the terminal, the turn schedule, and the keypress
+//! Like [`crate::autoexplore`], the helpers here only read the world, all but
+//! [`charge`], which moves the player and strikes. The engine owns the terminal, the turn schedule, and the keypress
 //! poll that aborts a run.
 
 use std::collections::HashSet;

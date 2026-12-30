@@ -519,7 +519,6 @@ pub(super) fn populate_level(
 
     occupied.insert((player_x, player_y));
 
-    // Rough danger tier: deeper floors unlock nastier letters.
     let floor = world.get_resource::<Depth>().map(|d| d.what).unwrap_or(1);
     let depth = world.resource::<Floors>().content_depth(floor);
 

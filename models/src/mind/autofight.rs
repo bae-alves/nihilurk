@@ -1,4 +1,4 @@
-//! Auto-fight: each `Tab` press takes one turn toward the deadliest foe in
+//! Auto-fight: each `Tab` press takes one turn toward the weakest foe in
 //! sight and, once adjacent, strikes it. It is not a mode — one press, one
 //! turn — so the player stays in the driver's seat while the tedium of walking
 //! up to a monster is handled for them.

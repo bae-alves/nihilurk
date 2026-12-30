@@ -10,14 +10,14 @@
 //! Only equipment (`crate::identify::KnownQuality`) hides anything: whether
 //! its enchantment bonus and curse are known yet.
 //!
-//! Bows are the newest case of it. A bow is not a weapon with a special "fires
+//! Bows are one case of it. A bow is not a weapon with a special "fires
 //! arrows" mode; it is an item that [`Grants`] [`FireArrow`], and an arrow is an
 //! item that says it answers to [`FireArrow`] ([`AmmoDef::launched_by`]). Neither knows the
 //! other exists, and a sling is one row in each table away.
 //!
 //! Rings are the clearest case of the design. A ring of protection is not an
 //! enum variant that seven files have to recognise; it is an item
-//! carrying [`ArmorBonus`]`(2)`, which combat already folds in for plate mail.
+//! carrying [`ArmorBonus`]`(2)`, which combat already folds in for plate armor.
 //! A ring of perception is an item that [`Grants`] [`SeesInvisible`] to whoever
 //! wears it, which the visibility system already asks about. Adding "ring of
 //! fire resistance" is a row here — and no behaviour code at all, anywhere.
@@ -85,8 +85,8 @@ pub trait ItemDef {
     /// it twice.
     ///
     /// Most rows sit at the default — within a category nihilurk picks evenly,
-    /// on purpose. Overriding it is how a category earns per-row rarity: coins
-    /// carry a `weight` field, scrolls match on their effect.
+    /// on purpose. Overriding it is how a category earns per-row rarity: a coin,
+    /// a potion, a scroll and a wand each carry a `weight` field.
     fn weight(&self) -> u32 {
         crate::constants::monsters::DEFAULT_SPAWN_WEIGHT
     }
@@ -175,8 +175,7 @@ pub struct PotionDef {
     /// The colour it draws in.
     pub color: Color,
     /// What a dose does to whoever takes it, drunk or splashed. Returns
-    /// whether it visibly took hold: a potion thrown at a monster gives itself
-    /// away only then.
+    /// whether it visibly took hold.
     pub apply: fn(&mut World, Entity) -> bool,
     /// How often the dungeon drops it against the other potions.
     pub weight: u32,
@@ -712,8 +711,8 @@ pub fn wand_row(name: &str) -> Option<&'static WandDef> {
 /// Every weapon can be hurled; what separates one built for it from one that
 /// merely tolerates it is `.missile()`. A mace leaves your hand as an improvised
 /// lump — worth its own class, blunted by the target's armour, and liable to be
-/// plucked out of the air by anything with hands and used on you. A dagger or a
-/// spear is balanced for the flight ([`Projectile`]) and, being balanced, does
+/// plucked out of the air by anything with hands and used on you. A dagger
+/// is balanced for the flight ([`Projectile`]) and, being balanced, does
 /// not stop at the first body it finds ([`Piercing`]). A boomerang is neither:
 /// it strikes the first creature in its way and flies home ([`Returns`]).
 pub struct WeaponDef {
@@ -747,7 +746,7 @@ pub struct WeaponDef {
     /// first body (see [`ReachPiercing`]).
     reach_piercing: bool,
     /// The tricks this weapon lends its wielder while equipped — a battle
-    /// axe's cleave, an estoc's double time — exactly the way a ring lends its
+    /// axe's cleave, a rapier's double time — exactly the way a ring lends its
     /// wearer an effect. See [`crate::effects::Grants`].
     grants: &'static [Grant],
     /// A one-shot fired the instant it's wielded — the staff's "You're a
@@ -812,7 +811,7 @@ impl WeaponDef {
     }
 
     /// The reach strike runs the whole line instead of stopping at the first
-    /// body — a bardiche's polearm sweep, not a whip's single crack.
+    /// body, as a bardiche and a whip do.
     pub const fn reach_piercing(mut self) -> Self {
         self.reach_piercing = true;
         self
@@ -1036,9 +1035,9 @@ pub fn ammo_for(world: &World, shooter: Entity) -> Option<&'static AmmoDef> {
         .find(|def| def.launched_by.probe(world, shooter))
 }
 
-/// A bow or a crossbow. Like a ring, and unlike every other thing you hold, it
+/// A bow, a crossbow or a blowgun. Like a ring, and unlike every other thing you hold, it
 /// is a pure grant: no attack die, no armour die, nothing to roll. What it does
-/// is put [`FireArrow`] (or [`FireQuarrel`]) on whoever draws it, which is the
+/// is put [`FireArrow`] ([`FireQuarrel`], [`FireDart`]) on whoever draws it, which is the
 /// only thing an arrow ever asks about.
 ///
 /// Its enchantment has no melee roll to land on, so it lands on
@@ -1059,7 +1058,7 @@ pub struct LauncherDef {
     /// The colour it draws in.
     pub color: Color,
     /// What it lends its wielder while equipped: the effect ([`FireArrow`],
-    /// [`FireQuarrel`]) that lets it loose the matching ammunition.
+    /// [`FireQuarrel`], [`FireDart`]) that lets it loose the matching ammunition.
     pub grants: &'static [Grant],
     /// The most this is worth swung at something. A launcher occupies the hand
     /// a sword would have had, and this is the price of that: drawn it is the
@@ -1278,7 +1277,7 @@ impl RingDef {
     }
 
     /// Whether this ring is a number at all: protection, strength, increase
-    /// damage, sharpshooting, health. The Princess of Diamonds only enchants these.
+    /// damage, sharpshooting, health. A forge coin only enchants these.
     pub fn is_numeric(&self) -> bool {
         self.bonuses() != (0, 0, 0, 0)
     }
@@ -1325,10 +1324,9 @@ impl ItemDef for &'static RingDef {
     }
 }
 
-/// The rings, all twelve live. Eleven of them are pure table: a number that
-/// combat already folds, or a marker some system already asks about. Only
-/// adornment needed a verb written for it, and it is named here the same way
-/// everything else is — see `crate::items::rings`.
+/// Every ring in the game. All but one are pure table: a number that combat
+/// already folds, or a marker some system already asks about. Only adornment
+/// names a verb of its own here — see `crate::items::rings`.
 #[rustfmt::skip]
 pub static RINGS: &[&RingDef] = &[
     &RingDef::new("ring of protection")
@@ -1504,7 +1502,7 @@ pub fn spell_row(name: &str) -> Option<&'static SpellDef> {
 /// Every active spell in the game: tiers priced by [`Magic`]
 /// cost, the same way a floor's danger is priced by depth. A
 /// monster pays the same price out of its own
-/// [`Magic`] (`crate::monsters::MonsterDef::magic`). These are the spells a
+/// [`Magic`] (`crate::monsters::MonsterDef::magic_pool`). These are the spells a
 /// coin or a spirit may teach.
 #[rustfmt::skip]
 pub static SPELLS: &[&SpellDef] = &[
@@ -1558,8 +1556,8 @@ pub struct CoinDef {
     pub amount: i32,
     /// Treasure: `amount` also goes into the score as the coin is taken.
     pub treasure: bool,
-    /// This row's share of the coin table against its table-mates. Most sit at
-    /// the default; the hero coin sits well under it — an uncommon find.
+    /// This row's share of the coin table against its table-mates. The
+    /// rosé and green coins are the rare ones.
     pub weight: u32,
 }
 
@@ -1594,7 +1592,7 @@ impl ItemDef for &'static CoinDef {
     }
 }
 
-/// The coins. Two are treasure and six are a small mercy, and the dungeon
+/// The coins. Two are treasure and seven are a small mercy, and the dungeon
 /// scatters them alike — which is why a `$` on the floor is worth walking to
 /// even when your pack is full.
 #[rustfmt::skip]
@@ -1670,9 +1668,8 @@ pub static TREATS: &[&TreatDef] = &[
 ];
 
 /// The pool a floor at the end of a difficulty tier draws one extra find from,
-/// over and above its budgeted loot: the nine things that leave the hero
-/// permanently stronger. Two coins whose reward is a promise, the coin that
-/// teaches a move, the three potions that raise a ceiling, and the three
+/// over and above its budgeted loot: the seven things that leave the hero
+/// permanently stronger. The coin that teaches a move, the three potions that raise a ceiling, and the three
 /// scrolls that permanently sharpen what the hero is already carrying.
 ///
 /// Names rather than rows, because it reaches across three tables — the dungeon
@@ -1865,7 +1862,7 @@ pub fn make_exceptional(world: &mut World, rng: &mut ChaCha12Rng, item: Entity) 
 
 /// Rolls quality for a freshly spawned ring.
 ///
-/// | Quality     | Numeric ring (protection, strength, increase damage, sharpshooting) | Any other ring |
+/// | Quality     | Numeric ring ([`RingDef::is_numeric`]) | Any other ring |
 /// |-------------|-----------------------------------|-------------------|
 /// | Normal      | [`PLAIN_BONUS`] (its row)         | nothing           |
 /// | Exceptional | [`RING_EXCEPTIONAL_BONUS`]        | nothing           |
@@ -1902,7 +1899,7 @@ fn brand(world: &mut World, item: Entity, quality: Quality) {
 }
 
 /// Makes `plus` the number a numeric ring carries, on whichever roll its row
-/// feeds. A ring with no number has none of the three components and is left
+/// feeds. A ring with no number has none of the four components and is left
 /// alone.
 fn set_ring_plus(entity: &mut bevy_ecs::world::EntityWorldMut, plus: i32) {
     if entity.contains::<PowerBonus>() {

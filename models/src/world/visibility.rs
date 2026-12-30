@@ -31,7 +31,7 @@ pub fn visibility_system(
     // `SeesInvisible` is asked for as a plain component. It might come from a
     // ring, from a potion, from being born that way — this system doesn't ask.
     // `Blind` is the other end of the same question: whatever put it there, the
-    // viewshed shrinks to the tile underfoot.
+    // viewshed shrinks to the 3x3 around the player.
     mut viewshed_query: Query<
         (
             Entity,

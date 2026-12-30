@@ -18,8 +18,8 @@ pub enum LogCategory {
     Plain,
     /// A trick shot's shout — the ordinary one and the ULTIMATE one alike.
     TrickShot,
-    /// A combo kill's "With style.", and the ring of adornment's own line of
-    /// the same six words — the same feat, so the same colour.
+    /// A combo kill's "With style.", and the ring of adornment's own "And you
+    /// do it with style!" — the same feat, so the same colour.
     Combo,
     /// A combo kill lucky enough to earn the flag instead — striped, not
     /// solid; see `hud::log_paint`.

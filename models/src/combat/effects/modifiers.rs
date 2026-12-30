@@ -97,8 +97,8 @@ macro_rules! modifiers {
 
 modifiers! {
     /// Adds to the bearer's attack **die size**: damage rolls `1d[power]`. This
-    /// is what a weapon's class is worth: a dagger's die is small, a two-handed
-    /// sword's large.
+    /// is what a weapon's class is worth: a dagger's die is small, a
+    /// greatclub's large.
     PowerDie => power_die,
     /// Flat modifier added once to the bearer's damage roll — an enchantment, or
     /// a ring of strength.

@@ -820,7 +820,7 @@ pub fn render(world: &mut World, term: &mut Term, screen: &mut Screen) -> std::i
 ///
 /// Every blocking frame loop in this file calls it, so a shake armed mid-turn
 /// goes on decaying whichever animation happens to be on screen at the time —
-/// which is the common case, not an edge one: the blast that arms the medium
+/// which is the common case, not an edge one: the blast that arms the heavy
 /// shake queues a particle batch in the same breath, and the two are meant to
 /// be seen together.
 fn age_shake(world: &mut World, frame_ms: u64) {
@@ -840,9 +840,7 @@ fn settle_shake(world: &mut World) {
 ///
 /// Called once before an animation starts playing, because the loops below
 /// treat *any* pending event as "the player wants this skipped" — and the key
-/// that triggered the animation can still be echoing. A terminal that reports
-/// key releases (and some do) hands us the release of the very keypress that
-/// zapped the wand, which would kill the bolt on its first frame, so a zap
+/// typed ahead of a zap would kill the bolt on its first frame, so the zap
 /// would look like it drew nothing at all. Keys typed ahead are swallowed here
 /// instead of one frame later, which is where they were going anyway.
 fn drain_input() -> std::io::Result<()> {
@@ -853,9 +851,8 @@ fn drain_input() -> std::io::Result<()> {
 }
 
 /// Wait up to `frame` for the player to cut an animation short, swallowing the
-/// key that does it. Only an actual key *press* counts: a release, a resize or
-/// a mouse report is not someone asking to skip anything, and counting one as
-/// a skip is the bug [`drain_input`] describes, arriving a frame later.
+/// key that does it. Only a key counts: a click is not someone asking to skip
+/// anything.
 fn interrupted(frame: Duration) -> std::io::Result<bool> {
     if !poll(frame)? {
         return Ok(false);
@@ -1041,7 +1038,7 @@ fn centered_x(text: &str) -> u16 {
 }
 
 /// The transient "You die..." panel. It is deliberately sparse: a single line
-/// and a `--MORE--` prompt the player must acknowledge before the tombstone.
+/// and a `--MORE--` prompt the player must acknowledge before [`render_lose`].
 pub fn render_you_died(term: &mut Term, screen: &mut Screen) -> std::io::Result<()> {
     screen.clear();
     let y = SCREEN_H / 2;

@@ -23,7 +23,7 @@ const KINDS: [SpecialLevel; 6] = [
     SpecialLevel::Island,
 ];
 
-/// How many seeds the sweeps walk. Enough for the rarest (1%) kind to turn up
+/// How many seeds the sweeps walk. Enough for the rarest (5%) kinds to turn up
 /// a few dozen times across depths 6–12.
 const SEEDS: u64 = 600;
 

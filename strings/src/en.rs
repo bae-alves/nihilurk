@@ -2360,7 +2360,7 @@ pub fn offer_menu_title() -> &'static str {
 }
 
 // ---------------------------------------------------------------------------
-// models/src/creatures/pack.rs - the Use/Throw/Drop action modal
+// models/src/creatures/pack.rs - the Use/Throw/Drop/Info action modal
 // ---------------------------------------------------------------------------
 
 pub fn action_use() -> &'static str {

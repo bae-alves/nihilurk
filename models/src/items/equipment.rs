@@ -487,7 +487,7 @@ pub fn drop_equipment(world: &mut World, wearer: Entity, at: Position) {
 /// dungeon that damages gear rather than its owner.
 ///
 /// It bites into the armour's [`ArmorBonus`] and never its [`ArmorDie`](crate::ArmorDie): plate
-/// mail corroded to nothing is still plate mail, just ruined plate mail, and a
+/// armor corroded to nothing is still plate armor, just ruined, and a
 /// suit can be driven well below zero. A scroll of enchant armour is the cure.
 ///
 /// Three things stop it, and each says so in its own way: nothing worn to eat,

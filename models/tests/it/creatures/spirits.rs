@@ -1,5 +1,5 @@
 //! `Faction::Spirits`: peaceful until crossed, either by an `Alignment` pole
-//! or a direct hit. See `models::spirits`.
+//! or a wound. See `models::spirits`.
 
 use crate::common::fixtures::spell_row;
 use bevy_ecs::prelude::*;
@@ -405,7 +405,7 @@ fn the_sphynx_offers_a_stocked_range_of_spells() {
 }
 
 // ---------------------------------------------------------------------------
-// The nine species' bestiary rows and event fns.
+// The ten species' bestiary rows and event fns.
 // ---------------------------------------------------------------------------
 
 /// Spawns the spirit named `name` and talks to it (a peaceful melee).

@@ -33,7 +33,8 @@ pub struct Confused;
 /// viewshed to put out, so all blindness can do to it is make it grope.
 #[derive(Component, Default, Clone, Copy)]
 pub struct Blind;
-/// Limbs locked up (a potion of paralysis). Held like [`Asleep`]: no action of
+/// Limbs locked up (an ice monster's touch, a thunderbolt, a frost
+/// nova). Held like [`Asleep`]: no action of
 /// any kind for [`crate::constants::potions::PARALYSIS_TURNS`]. The player's
 /// lost turn reads no key and the monsters move anyway; a monster's is spent
 /// in the monster round. Lifted early the same two ways [`Confused`] is, shown
@@ -58,7 +59,7 @@ pub struct Protected;
 pub struct Detected;
 
 /// Out cold: no action of any kind until it wears off. Sleeping gas, a
-/// greatclub's stagger, a medusa's gaze. The strictest of the three holds —
+/// scroll of sleep, a greatclub's stagger. The strictest of the four holds —
 /// a creature that is `Asleep` does nothing at all, whatever else is on it.
 #[derive(Component, Default, Clone, Copy)]
 pub struct Asleep;
@@ -98,7 +99,7 @@ pub struct Clamped;
 #[derive(Component, Clone, Copy)]
 pub struct ClampedBy(pub Entity);
 
-/// Lent by a war hammer while it is wielded: mass, and nothing else, gets
+/// Lent by a mace or a greatclub while it is wielded: mass, and nothing else, gets
 /// through stone. A blow from one is not capped by [`Petrified`] — it lands
 /// whole, last point of HP included. See [`stone_chip`], whose one exception
 /// this is.
@@ -111,10 +112,10 @@ pub struct ShattersStone;
 /// nothing takes its last point of HP ([`stone_chip`], which both damage
 /// paths ask). Stone is therefore a hard stop rather than a death — the
 /// player comes out of it wherever they went into it, unless what is standing
-/// over them is swinging a war hammer ([`ShattersStone`]).
+/// over them is swinging a mace or a greatclub ([`ShattersStone`]).
 ///
 /// Deliberately **not** one of the [`HOLDS`]: those are things holding a
-/// creature in a place, and a teleport is out of all three. Stone is the
+/// creature in a place, and a teleport is out of all four. Stone is the
 /// victim's own body and travels with them.
 #[derive(Component, Default, Clone, Copy)]
 pub struct Petrified;

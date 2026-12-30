@@ -241,7 +241,7 @@ pub mod items {
     pub const THROW_RANGE: i32 = 4;
 
     /// The same leash for the small stuff — a potion, a scroll, a wand, a ring.
-    /// Little enough to get a wrist behind, so it carries further than a spear
+    /// Little enough to get a wrist behind, so it carries further than a mace
     /// or a fistful of arrows.
     pub const LIGHT_THROW_RANGE: i32 = 6;
 
@@ -254,7 +254,7 @@ pub mod items {
     /// second slot. A round, generous number — nothing in the engine forces a
     /// particular value.
     ///
-    /// **If you change it:** `models/tests/it/missiles.rs` names the current value and would need
+    /// **If you change it:** `models/tests/it/items/missiles.rs` names the current value and would need
     /// a pass.
     pub const STACK_LIMIT: u8 = 13;
 
@@ -269,7 +269,7 @@ pub mod items {
 // Rings
 // ===========================================================================
 
-/// What the rings whose effect is a *verb* are worth. The eleven rings that are
+/// What the rings whose effect is a *verb* are worth. The rings that are
 /// only a number or a marker have no knobs here — their whole content is the
 /// row in `catalog.rs`. See `models/src/items/rings.rs`.
 pub mod rings {
@@ -290,8 +290,8 @@ pub mod rings {
     /// See [`MEGACURSED_BONUS_MIN`].
     pub const MEGACURSED_BONUS_MAX: i32 = 13;
 
-    /// The plus a *numeric* ring — protection, strength, increase damage,
-    /// sharpshooting — carries when it rolls plain. An absolute number, not a
+    /// The plus a *numeric* ring ([`crate::catalog::RingDef::is_numeric`])
+    /// carries when it rolls plain. An absolute number, not a
     /// bonus on top of the row: the rows read it too, so the table and the
     /// roll cannot disagree.
     pub const PLAIN_BONUS: i32 = 2;
@@ -322,7 +322,7 @@ pub mod spells {
     /// coin stops teaching once this is full.
     pub const SPELLSET_CAP: usize = 4;
 
-    /// The most platinum or forge coins the stairs will owe you at once; a
+    /// The most platine or forge coins the stairs will owe you at once; a
     /// coin past it stays on the floor.
     pub const PROMISE_CAP: u8 = 3;
 
@@ -341,8 +341,8 @@ pub mod spells {
     /// level and the staff becomes a strictly worse wand.
     pub const TURBO_MAGIC_POWER_MULT: i32 = 3;
 
-    /// Thunderbolt: `DICE d SIDES` armour-ignoring damage, and `PARALYZE_CHANCE`
-    /// to lock the target up on top of it.
+    /// Thunderbolt: `DICE d SIDES` armour-ignoring damage, and
+    /// [`THUNDERBOLT_PARALYZE_CHANCE`] to lock the target up on top of it.
     pub const THUNDERBOLT_DAMAGE_DICE: i32 = 2;
     /// See [`THUNDERBOLT_DAMAGE_DICE`].
     pub const THUNDERBOLT_DAMAGE_SIDES: i32 = 2;

@@ -11,7 +11,7 @@ pub mod player {
     /// Starting (and maximum) hit points. The whole bestiary is tuned against a
     /// player on this much HP — see `combat-and-balance.md` — so raising this quietly
     /// makes the early floors safer across the board. There is no level-up:
-    /// this is the number for the whole run, bar potions of raise level.
+    /// this is the number for the whole run, bar potions of healing.
     pub const START_HP: i32 = 12;
 
     /// Starting armour die (`1d[armor]` on the defence roll), before the +1 ring

@@ -91,10 +91,9 @@ pub struct Amulet;
 // ===========================================================================
 // Items: type keys
 //
-// One component per identifiable kind, holding its catalog row or an enum
-// value: the item's identity for `crate::identify` and the save file. A row
-// names its own handler; an enum value is what the mechanic in `crate::items`
-// matches on.
+// One component per identifiable kind, holding its catalog row: the item's
+// identity for `crate::identify` and the save file. The row names its own
+// handler.
 // ===========================================================================
 
 /// Type-key for a potion: its row. Drinking it calls the row's `apply`.
@@ -194,8 +193,8 @@ pub enum SpellKind {
     Skill,
 }
 
-/// The player's active-ability bar: up to four spells, each picked by its row
-/// letter from the `Z` menu.
+/// The active spells an actor knows. The player's are up to four, each picked by
+/// its row letter from the `Z` menu; a monster's come with its bestiary row.
 ///
 /// A spell is coded the way a potion, scroll or wand is — one catalog row
 /// ([`crate::catalog::SpellDef`]) that names its own handler in
@@ -240,9 +239,8 @@ pub struct MegaCurse;
 /// the player has actually learned — by wearing it or by a scroll of identify
 /// singling it out (see [`crate::equipment::toggle_equipped`] and
 /// `crate::items::scrolls`). Until then [`crate::identify::display_name`]
-/// keeps both hidden, the same way a potion hides its effect. A potion, scroll,
-/// wand or ring never needs this — their own `crate::identify::Identified`
-/// registry already answers the question.
+/// keeps both hidden. A potion, scroll or wand never needs this: its name is
+/// always known.
 #[derive(Component)]
 pub struct KnownQuality;
 
@@ -309,7 +307,7 @@ impl Element {
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ThrownDamage(pub i32);
 
-/// Made to be thrown: an arrow, a quarrel, a dagger, a spear. Two things
+/// Made to be thrown: an arrow, a quarrel, a blowdart, a dagger. Two things
 /// follow from it, the same two for all four — the missile is spent on the creature it strikes rather
 /// than clattering to the floor, and nothing ever catches one out of the air.
 ///
@@ -318,10 +316,10 @@ pub struct ThrownDamage(pub i32);
 #[derive(Component, Clone, Copy)]
 pub struct Projectile;
 
-/// This missile does not stop at the first thing it hits. A hurled dagger or
-/// spear runs the whole line you aimed down, spending itself on every creature
+/// This missile does not stop at the first thing it hits. A hurled dagger
+/// runs the whole line you aimed down, spending itself on every creature
 /// standing in it — the NecroDancer trick, and the reason a corridor full of
-/// kobolds is worth one spear.
+/// kobolds is worth one dagger.
 ///
 /// Everything without it resolves on the first creature in the way, which is why
 /// aiming past a monster does not work.
@@ -354,7 +352,7 @@ pub struct Ammo {
     pub row: &'static crate::catalog::AmmoDef,
 }
 
-/// A bow or a crossbow: gear that is worth nothing swung and everything drawn.
+/// A bow, a crossbow or a blowgun: gear that is worth nothing swung and everything drawn.
 /// It contributes no attack die, so its enchantment has no melee roll to land
 /// on and lands on [`crate::effects::ThrowBonus`] instead — a +2 bow puts +2 on
 /// every arrow it looses. See [`crate::catalog::enchant_equipment`].
@@ -369,7 +367,7 @@ pub struct Launcher;
 pub struct Reach(pub i32);
 
 /// A reach weapon's strike does not stop at the first body in its line — a
-/// bardiche runs clean through, the way a piercing thrown spear does (see
+/// bardiche runs clean through, the way a piercing thrown dagger does (see
 /// [`Piercing`]). A whip, with no polearm's length behind it, lacks this and
 /// stops at the first thing it finds.
 #[derive(Component, Clone, Copy)]

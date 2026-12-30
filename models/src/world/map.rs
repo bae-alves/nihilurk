@@ -142,7 +142,7 @@ pub enum SpecialRoom {
     /// Every open tile holds a monster, with coins and potions scattered
     /// among them.
     MonsterZoo,
-    /// Entirely coin but for one tile, which holds a single apis.
+    /// Coin on every open tile, and an apis standing on every one of them.
     TreasureHive,
     /// A normal item budget that collapses to whatever was picked first the
     /// moment anything in the room is taken.

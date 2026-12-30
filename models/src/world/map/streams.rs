@@ -30,7 +30,7 @@ pub struct RngSeed(pub u64);
 /// A second RNG stream for animation and particle cosmetics only — a death
 /// burst's fling direction, a blood splatter's spray — seeded from the same
 /// run seed but salted apart from [`GameRng`], the same way
-/// `crate::identify::ItemAppearances` gets its own stream. Nothing that
+/// each floor gets its own stream. Nothing that
 /// reads this ever feeds back into gameplay, so cosmetic rolls (or a feature
 /// like `-nb` skipping them entirely) can never perturb the shared gameplay
 /// stream everything else depends on for determinism.
@@ -79,8 +79,7 @@ const GENERATION_SALT: u64 = 0x9E37_79B9_7F4A_7C15;
 
 /// The RNG a floor's **layout** is built from — rooms, corridors, doors, stairs.
 ///
-/// This is the same trick [`initialize_world`](crate::initialize_world) plays for item appearances, and
-/// for the same reason. A floor's shape is a pure function of `(seed, depth)`,
+/// A floor's shape is a pure function of `(seed, depth)`,
 /// so nothing else can move it: not the loot rolls, not a new row in a content
 /// table, not how long the player spent fighting on the way down. Two
 /// consequences worth knowing:

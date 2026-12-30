@@ -187,8 +187,8 @@ fn room_floor(map: &Map, at: (u16, u16)) -> Option<FixedBitSet> {
 /// `A`. Transient like [`AutoExplore`] itself — a fresh run, and a reloaded one,
 /// starts with the detour on.
 ///
-/// It exists because the detour is a strong rule (a spotted item outranks
-/// exploring outright, see [`explore_step`]) and a strong rule needs an off
+/// It exists because the detour is a strong rule (a spotted item is a goal as
+/// good as unseen ground, see [`explore_step`]) and a strong rule needs an off
 /// switch: a player clearing a floor for the stairs does not want the walk
 /// doubling back for every dart it can see.
 #[derive(Resource)]
@@ -484,7 +484,7 @@ fn first_hop(px: u16, py: u16, start: usize, found: usize, prev: &[usize]) -> Op
 ///
 /// Every step heads for the nearest goal from where the player stands now: a
 /// frontier tile, or a known item still sitting on the floor (see
-/// [`known_item_tiles`]), which `move_player` picks up on arrival. Nothing is
+/// [`known_item_tiles`]), which the player picks up on arrival. Nothing is
 /// remembered from the step before, so a player who moves nearer another goal
 /// goes there. `detours_for_loot` takes the items out of the running, and it
 /// is the `A` toggle and nothing else — whether a *particular* item is worth

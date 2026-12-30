@@ -15,17 +15,17 @@
 //! nihilurk has no "wait a turn and search" action, so those three modes are the
 //! only ways a trap ever comes to light before it bites.
 //!
-//! The trap components themselves ([`Trap`], the three holds,
-//! [`TrapReveal`], [`EntityMoved`]) are nouns and live in
-//! [`crate::components`]; this module is the verbs — the catalog row
+//! The trap components themselves ([`Trap`], [`TrapReveal`],
+//! [`EntityMoved`]) are nouns and live in [`crate::components`], and the holds
+//! a trap lays live in [`crate::effects`]; this module is the verbs — the catalog row
 //! ([`TrapDef`]), the spring, and the handler each row names.
 //!
 //! ## Turn wiring
 //!
-//! Movement code (the player in `move_player`, monsters in [`crate::ai`](mod@crate::ai)) tags
+//! Movement code (the player in [`crate::player_action_system`], monsters in [`crate::ai`](mod@crate::ai)) tags
 //! the mover with [`EntityMoved`]. [`trap_system`] runs just after the AI, walks
 //! that list, and springs any trap sharing a tile with a mover. [`crate::effects::tick_effects`]
-//! runs at the very top of the turn and ages the holds traps lay (bear trap / sleep gas)
+//! runs near the top of the turn, before either, and ages the holds traps lay (bear trap / sleep gas)
 //! down, so the turn a hold is applied is never the turn it is decremented.
 //!
 //! ## Trick shots
@@ -64,7 +64,7 @@
 //!
 //! The damage traps (arrow, dart) deal missile-type damage, so they subtract
 //! only the defender's flat bonus — "armour plus", i.e. `armor_bonus` plus any
-//! equipped suit's `arm_bonus` (see `crate::helpers::total_armor_plus`) — and
+//! equipped suit's [`crate::effects::ArmorBonus`] (see `crate::helpers::total_armor_plus`) — and
 //! never the armour die.
 //!
 //! Their bite also scales with depth, in tiers that end at
@@ -210,8 +210,8 @@ impl TrapReveal {
 
 /// Which damage tier governs a trap's bite at `depth`: `0` on the shallowest
 /// floors, rising at each boundary in [`TRAP_DAMAGE_TIER_LAST_DEPTH`]. Coarser
-/// than `map::difficulty_tier` on purpose — a trap steps up three times over a
-/// run, not four.
+/// than `map::difficulty_tier` on purpose — a trap steps up twice over a run,
+/// not four times.
 pub fn trap_damage_tier(depth: u8) -> i32 {
     TRAP_DAMAGE_TIER_LAST_DEPTH
         .iter()
@@ -309,9 +309,8 @@ impl TrapBundle {
 /// it sees both the player's move and the monsters' — the last reader of
 /// [`EntityMoved`] before it clears the tag.
 ///
-/// Assumes every mover this turn already carries [`EntityMoved`]: the player's
-/// step tags itself before the schedule runs, and `ai` tags each monster it
-/// moves. A mover that skips the tag springs nothing.
+/// Assumes every mover this turn already carries [`EntityMoved`]: [`crate::player_action_system`]
+/// tags the player, and `ai` tags each monster it moves. A mover that skips the tag springs nothing.
 pub fn trap_system(world: &mut World) {
     let movers: Vec<Entity> = world
         .query_filtered::<Entity, (With<EntityMoved>, With<Position>)>()
@@ -1270,9 +1269,9 @@ pub fn random_open_tile(world: &mut World) -> Option<(u16, u16)> {
     Some(candidates[idx])
 }
 
-/// Whether the player is currently held by `grant` — asleep, pinned or
-/// rooted. The engine loop asks all three to decide what a movement key can
-/// still do.
+/// Whether the player is currently held by `grant` — asleep, say,
+/// or pinned. [`player_incapacitated`] asks it for the holds that take the whole
+/// turn, and [`crate::player::plan_step`] for the ones that only stop a step.
 pub fn player_held_by(world: &mut World, grant: Grant) -> bool {
     let Some(player) = world
         .query_filtered::<Entity, With<Player>>()

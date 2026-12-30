@@ -91,7 +91,7 @@ pub struct MonsterDef {
     pub weight: u32,
     /// The magic this species is born with, named the same way a ring names
     /// what it lends its wearer (see [`crate::effects::Grant`]). A dragon's
-    /// `FireImmune` and a ring of fire resistance's `FireImmune` are the same
+    /// `FireImmune` and a spirit's `FireImmune` are the same
     /// component, so the wand of fire has one case to handle, not two.
     pub grants: &'static [Grant],
     /// The spells this species is born knowing: its [`Spellset`], the same
@@ -320,7 +320,8 @@ impl MonsterDef {
 /// The humanoids with the wits to use what they find: they catch thrown gear and
 /// wear it, and they read thrown scrolls aloud. The brutes that already fight
 /// with steel — orc, hobgoblin, troll — and the cunning ones that covet it: the
-/// centaur, the two thieves, the medusa, the ur-vile, the vampire. The mindless
+/// centaur, the ichthyotaur, the leprechaun, the medusa, the ur-vile, the
+/// vampire, the wraith. The mindless
 /// humanoids are deliberately left out: a zombie has hands and no idea what to
 /// do with them.
 const ITEM_USER: &[Grant] = &[Grant::of::<ItemUser>()];
@@ -336,14 +337,14 @@ const SPIRIT_GRANTS: &[Grant] = &[
 /// How many boons every spirit draws from [`SPIRIT_BOONS`] at spawn.
 const SPIRIT_BOON_COUNT: u8 = 2;
 
-/// The spirits' boon pool: every passive grant one of Rogue's 26 lettered
+/// The spirits' boon pool: every passive grant one of Rogue's lettered
 /// creatures carries, spells never, and nothing from [`SPIRIT_GRANTS`],
 /// which every spirit already has. No gorgon's gaze and no thieving: a
 /// spirit you aim at or deal with should never stone you or rob you. Drawn distinct, without replacement, at
 /// spawn ([`roll_random_grants`]).
 const SPIRIT_BOONS: &[Grant] = &[
     Grant::of::<RustsArmor>(),   // A aquator
-    Grant::of::<Batty>(),        // B bat, P phantom
+    Grant::of::<Batty>(),        // B foxbat, P phantom
     Grant::of::<ItemUser>(),     // C centaur and the rest with hands
     Grant::of::<Binds>(),        // F venus flytrap, X xeroc
     Grant::of::<Regenerates>(),  // G griffin, T troll
@@ -377,7 +378,7 @@ pub enum EquipKind {
     Armor,
     /// A random ring off [`crate::catalog::RINGS`].
     Ring,
-    /// A short bow, with a bundle of arrows left at its wearer's feet.
+    /// A short bow. A monster gets no arrows with it: its shots never run out.
     Bow,
 }
 
@@ -410,8 +411,8 @@ pub const MIRROR_HOUND_GRANTS: &[Grant] = &[
 static BREATHES_FIRE: [&SpellDef; 1] = [SPELLS[FIREBALL]];
 static CASTS_THUNDERBOLT: [&SpellDef; 1] = [SPELLS[THUNDERBOLT]];
 
-/// The whole bestiary: Rogue's 26 lettered creatures and the few nihilurk
-/// added, in one table. Effects that pick a
+/// The whole bestiary: Rogue's lettered creatures, all but the nymph, and the
+/// ones nihilurk added, in one table. Effects that pick a
 /// creature at random (scrolls of create monster and vorpalize weapon) index
 /// straight into it, and floor population draws from it through
 /// [`MonsterDef::pick`].
@@ -425,7 +426,7 @@ static CASTS_THUNDERBOLT: [&SpellDef; 1] = [SPELLS[THUNDERBOLT]];
 /// | Species | Lvl/AC | | Species | Lvl/AC | | Species | Lvl/AC |
 /// |---|---|---|---|---|---|---|---|
 /// | A Aquator | 5 / 2 | | J Jabberwock | 15 / 6 | | S Slime | 2 / 8 |
-/// | B Bat | 1 / 3 | | K Kestral | 1 / 7 | | T Troll | 6 / 4 |
+/// | B Foxbat | 1 / 3 | | K Kestral | 1 / 7 | | T Troll | 6 / 4 |
 /// | C Centaur | 4 / 4 | | L Leprechaun | 3 / 8 | | U Ur-vile | 7 / -2 |
 /// | D Dragon | 10 / -1 | | M Medusa | 8 / 2 | | V Vampire | 8 / 1 |
 /// | E Emu | 1 / 7 | |        |       | | W Wraith | 5 / 4 |
@@ -438,8 +439,8 @@ static CASTS_THUNDERBOLT: [&SpellDef; 1] = [SPELLS[THUNDERBOLT]];
 /// [`MonsterDef::movement`].
 #[rustfmt::skip]
 pub const BESTIARY: &[MonsterDef] = &[
-	// A row is the whole species. Columns after `ab` are the two dials that
-	// decide where and how often it shows up; `.grants(...)`, `.invisible()`,
+	// A row is the whole species. The last column, `dep`, is
+	// the first floor it shows up on; `.grants(...)`, `.invisible()`,
 	// `.fast()`, `.equip(...)`, `.mimics()` and `.weight(n)` are chained on
 	// when a row wants more than the default.
 	//              name             glyph  colour              move       hp  pow  pb   ar  ab  dep
@@ -897,7 +898,7 @@ pub const BESTIARY: &[MonsterDef] = &[
 		1,
 	)
 	.grants(&[Grant::of::<Undead>()]),
-	// Spirits (gdd.md "Spirits!"). An eighth of the ordinary spawn weight,
+	// Spirits (gdd.md "Spirits!"). A twentieth of the ordinary spawn weight,
 	// always alone. Peaceful (`Confused`, a random wander) until
 	// `SpiritsHostile` sends them all to `Chase` — see `crate::spirits`.
 	MonsterDef::row(
@@ -1189,11 +1190,6 @@ pub fn spawn_monster_with_rng(
 // Gear rolled at spawn
 // ---------------------------------------------------------------------------
 
-/// Rolls a bestiary row's [`EquipRoll`]s: each fires independently, and a hit
-/// finds the gear and puts it on in silence ([`equip_silently`]), announced
-/// exactly the way any other freshly worn item is — but only when the player
-/// can actually see the spot, so a hobgoblin geared up on the far side of the
-/// floor doesn't spoil itself in the log before it's ever met.
 /// [`MonsterDef::random_grants`] paying off: `n` distinct grants off `pool`,
 /// lent the same way [`MonsterDef::grants`]'s fixed list is
 /// ([`grant_all`]). A no-op for every row that doesn't ask for one.
@@ -1227,6 +1223,11 @@ fn roll_barter_stock(world: &mut World, mob: Entity, def: &MonsterDef, rng: &mut
     world.entity_mut(mob).insert(Backpack { items });
 }
 
+/// Rolls a bestiary row's [`EquipRoll`]s: each fires independently, and a hit
+/// finds the gear and puts it on in silence ([`equip_silently`]), announced
+/// exactly the way any other freshly worn item is — but only when the player
+/// can actually see the spot, so a hobgoblin geared up on the far side of the
+/// floor doesn't spoil itself in the log before it's ever met.
 fn roll_spawn_gear(world: &mut World, mob: Entity, def: &MonsterDef, rng: &mut ChaCha12Rng) {
     if def.equip_rolls.is_empty() {
         return;
@@ -1328,8 +1329,8 @@ fn give_starting_gear(world: &mut World, player: Entity, def: &MonsterDef, rng: 
 }
 
 /// Puts `item` on `mob` and, if it actually went on and the player can see the
-/// tile, announces it: `"They are wielding a long sword."` / `"They are
-/// wearing a suit of banded mail."`
+/// tile, announces it: `"They are wielding a sword."` / `"They are
+/// wearing a suit of ring mail."`
 ///
 /// Every creature in the dungeon is a they. The game does not know what lives
 /// down there and has no business guessing.
@@ -1361,7 +1362,7 @@ fn equip_and_announce(world: &mut World, mob: Entity, item: Entity) {
 // ---------------------------------------------------------------------------
 
 /// The plain-item look-alikes a xeroc can wear on an ordinary floor: a name,
-/// a glyph and a colour, off the same appearances the real things spawn with.
+/// a glyph and a colour, drawn the way the real things are.
 const MIMIC_LOOKS: &[(&str, char, Color)] = &[
     (strings::mimic_look_scroll(), '?', Color::White),
     (strings::mimic_look_potion(), '!', Color::Magenta),

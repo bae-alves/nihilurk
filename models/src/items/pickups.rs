@@ -11,7 +11,7 @@
 //!   nothing is simply not taken. Walking over a red coin at full health leaves
 //!   it there for the fight that goes badly, and auto-explore
 //!   ([`crate::autoexplore`]) reads the same question before it detours.
-//! * Two of them do not pay out now at all. The platinum and forge coins leave
+//! * Two of them do not pay out now at all. The platine and forge coins leave
 //!   a [`Plated`] / [`Forged`] promise on you, and the staircase settles it
 //!   ([`settle_promises`]) — if you got there unhurt.
 //!
@@ -373,7 +373,7 @@ fn promise(world: &mut World, taker: Entity, which: Promise) -> String {
     which.offer().to_string()
 }
 
-/// A platinum coin's promise.
+/// A platine coin's promise.
 pub fn platinum(world: &mut World, taker: Entity, _: i32) -> String {
     promise(world, taker, Promise::Platinum)
 }
@@ -462,8 +462,7 @@ fn pay_forge(world: &mut World, player: Entity) {
         .add(strings::pay_forge_nothing_worth());
 }
 
-/// A point onto a random worn ring that has a number to it (a ring of
-/// protection, strength, increase damage, sharpshooting). Returns whether there
+/// A point onto a random worn ring that has a number to it ([`crate::catalog::RingDef::is_numeric`]). Returns whether there
 /// was one; the forge coin lands here.
 fn enchant_worn_ring(world: &mut World, user: Entity) -> bool {
     use crate::effects::{ArmorBonus, MaxHpBonus, PowerBonus, ThrowBonus};

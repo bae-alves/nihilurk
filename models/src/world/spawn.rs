@@ -8,7 +8,7 @@
 //!    Monsters and traps carry the same two dials on their own rows
 //!    ([`crate::MonsterDef::pick`], [`crate::TrapDef::pick`]).
 //! 2. **Give me one of those.** [`spawn_named`] takes any name the game knows —
-//!    `"dragon"`, `"long sword"`, `"scroll of identify"`, `"dart trap"` — and
+//!    `"dragon"`, `"sword"`, `"scroll of identify"`, `"dart trap"` — and
 //!    builds it. It is the only function that needs to exist for a test, a
 //!    debug command or a future script to reach every piece of content.
 //!
@@ -288,7 +288,7 @@ fn roll_plain<D: ItemDef>(
 /// # let mut world = World::new();
 /// # let pos = Position { x: 10, y: 10 };
 /// let dragon = spawn_named(&mut world, "dragon", pos).unwrap();
-/// let sword = spawn_named(&mut world, "long sword", pos).unwrap();
+/// let sword = spawn_named(&mut world, "sword", pos).unwrap();
 /// assert!(spawn_named(&mut world, "sandwich", pos).is_none());
 /// ```
 pub fn spawn_named(world: &mut World, name: &str, pos: Position) -> Option<Entity> {
@@ -344,8 +344,8 @@ pub fn content_names() -> Vec<(&'static str, &'static str)> {
 /// without playing down to the depth that would produce it.
 ///
 /// ```text
-/// NIHILURK_SPAWN="dragon,bow,arrow,ring of protection" cargo run -p nihilurk
-/// NIHILURK_SPAWN="cursed -2 long sword,+3 ring mail,arrow x13" cargo run -p nihilurk
+/// NIHILURK_SPAWN="dragon,short bow,arrow,ring of protection" cargo run -p nihilurk
+/// NIHILURK_SPAWN="cursed -2 sword,+3 ring mail,arrow x13" cargo run -p nihilurk
 /// ```
 ///
 /// `cursed`, `+N`/`-N` and `xN` dress gear and ammunition; see `SpawnMods`.
@@ -387,7 +387,7 @@ pub fn spawn_list(
 /// The optional dressing on a `NIHILURK_SPAWN` entry: `cursed` (or
 /// `megacursed`, which never lifts), a `+N`/`-N`
 /// enchantment and an `xN` stack size, in that order around the name --
-/// `cursed -2 long sword`, `arrow x13`. Each is ignored by a thing it does not
+/// `cursed -2 sword`, `arrow x13`. Each is ignored by a thing it does not
 /// fit (a stack on a dragon, a plus on a ring that is not a number). On a numeric
 /// ring the plus is the ring's own number, `+3 ring of protection` being a +3
 /// ring. A curse and a minus are

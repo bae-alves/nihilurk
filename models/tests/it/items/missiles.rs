@@ -1,11 +1,11 @@
 //! Missiles: the things in the pack that are *for* throwing.
 //!
-//! Four of them, and one idea. An arrow, a quarrel, a dagger and a dagger all
+//! Four of them, and one idea. An arrow, a quarrel, a blowdart and a dagger all
 //! carry `Projectile` — they are spent on what they hit,
 //! and nothing ever catches one out of the air. What separates them is two more
-//! components: a dagger and a dagger are `Piercing` and run the whole line, while
-//! an arrow and a quarrel are `Ammo` and roll their row's `launched_die` instead
-//! of their hand-thrown die for anyone holding the bow or crossbow that answers
+//! components: a dagger is `Piercing` and runs the whole line, while
+//! the other three are `Ammo` and roll their row's `launched_die` instead
+//! of their hand-thrown die for anyone holding the launcher that answers
 //! to it: 1d3 for an arrow, 1d5 for a quarrel, 1d2 (and venom) for a blowdart.
 //!
 //! Ammunition is also the only thing in the game that stacks, so half of this
@@ -352,10 +352,6 @@ fn a_wielded_boomerang_is_wielded_again_when_it_comes_back() {
     assert_eq!(equipped_in(&w, p, Slot::Hand), Some(boomerang));
     assert_eq!(pack_count(&w, p, boomerang), 1);
 }
-
-// ---------------------------------------------------------------------------
-// Spent, or not
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Stacking

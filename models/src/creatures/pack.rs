@@ -1,7 +1,7 @@
 //! The pack screen: which rows it shows, and what picking one does.
 //!
 //! There is one list widget and eleven ways into it. `i` opens the whole pack
-//! and asks for a verb afterwards, from the Use / Throw / Drop modal. The other
+//! and asks for a verb afterwards, from the Use / Throw / Drop / Info modal. The other
 //! ten keys *are* the verb — `a` use, `t` throw, `d` drop, `e` equip, `q`
 //! quaff, `r` read, `z` zap, `w` wield, `W` wear, `P` put on — and each narrows
 //! the list to the rows that verb can act on, then acts the moment a row is

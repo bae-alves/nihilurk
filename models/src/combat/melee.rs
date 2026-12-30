@@ -127,7 +127,7 @@ pub(super) fn splinter(world: &mut World, wearer: Entity, at: Position) {
 }
 
 /// One player melee attack, tricks and all: the plain opposed-roll swing,
-/// plus whatever a wielded weapon lends on top of it — an estoc's second
+/// plus whatever a wielded weapon lends on top of it — a rapier's second
 /// strike ([`Fencer`]), a battle axe's cleave ([`crate::effects::Cleaves`]).
 /// Both self-check the marker they answer to, so every caller — a walk into a
 /// monster's tile, the chain-sickle's free swing — reaches for this and
@@ -397,7 +397,7 @@ pub(super) fn clamp_swing(
 /// the lunge builds its own [`Swing`] and would otherwise be the one blow in
 /// the game that went through a statue without asking.
 ///
-/// A war hammer ([`ShattersStone`]) is the one thing stone does not stop: its
+/// A mace or a greatclub ([`ShattersStone`]) is the one thing stone does not stop: its
 /// wielder's blow lands whole, and this reports no chip because there was
 /// none.
 pub(super) fn chip_on_stone(

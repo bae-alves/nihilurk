@@ -1,7 +1,7 @@
 //! The scroll table: teleportation, aggravate monsters, scare monster, create
 //! monster and vorpalize weapon (plus the rule that a glancing blow can never
 //! be the killing one), then the two enchantments, monster confusion, hold
-//! monster, sleep and food detection, and the three rare ones: recharging,
+//! monster, sleep and mundane detection, and the three rare ones: recharging,
 //! protection and inner flame.
 
 #[allow(dead_code)] // only the handless fixture is wanted here
@@ -108,10 +108,6 @@ fn run_ai(w: &mut World) {
     s.add_systems(ai);
     s.run(w);
 }
-
-// ---------------------------------------------------------------------------
-// Teleportation
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Aggravate monsters
@@ -658,7 +654,7 @@ fn a_sleeping_monster_forfeits_its_turn_outright() {
 }
 
 // ---------------------------------------------------------------------------
-// Food detection, and the one thing both detections find
+// Mundane detection, and the one thing both detections find
 // ---------------------------------------------------------------------------
 
 /// A detection turns an invisibly-stashed item up for good, exactly the way a
@@ -756,10 +752,6 @@ fn the_new_scrolls_queue_their_flourish_when_there_is_an_effect_layer() {
         );
     }
 }
-
-// ---------------------------------------------------------------------------
-// Pitfall
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // Atonement

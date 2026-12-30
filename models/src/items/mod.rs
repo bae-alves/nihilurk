@@ -11,7 +11,7 @@
 //! * [`wands`] — zapping a wand ([`wands::zap_wand`]), plus the blast
 //!   and bolt machinery a thrown wand also borrows
 //! * [`throwing`] — hurling anything at anything, and what catches it
-//! * [`rings`] — the three rings whose effect is a verb rather than a number
+//! * [`rings`] — the four rings whose effect is a verb rather than a number
 //! * [`pickups`] — coins: what happens the instant you step on one
 //! * [`decks`] — playing the top effect off a deck, and bursting a thrown one
 //!

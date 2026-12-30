@@ -38,8 +38,7 @@
 //! through `crate::saveload`.
 //!
 //! **Ordering matters for saved types.** Every enum that derives `Serialize`
-//! ([`MovementType`], [`Faction`], [`SpeedKind`], [`TrapReveal`],
-//! the `*Effect` enums) is written to the save by variant position, and every
+//! ([`MovementType`], [`Faction`], [`SpeedKind`], [`TrapReveal`]) is written to the save by variant position, and every
 //! serialised struct by field order. Append new variants and fields; do not
 //! reorder existing ones, or old saves change meaning.
 
@@ -70,6 +69,6 @@ use crate::constants::speed::{ACTION_COST, FAST_RATE, NORMAL_RATE, QUICK_RATE, S
 use crate::effects::{ColdImmune, FireImmune, Grant, Undead};
 
 /// The most a single pack slot will hold before the overflow spills into a
-/// second slot. Defined and documented in `constants.rs`; re-exported here so
+/// second slot. Defined and documented in `constants/`; re-exported here so
 /// `components::STACK_LIMIT` (and the crate-wide glob) keep resolving.
 pub use crate::constants::items::STACK_LIMIT;

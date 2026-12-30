@@ -137,8 +137,6 @@ fn notices(seen: bool, stealthy: bool, player_pos: Position, mob_pos: Position) 
     dx.max(dy) <= STEALTH_RANGE
 }
 
-/// One full round of monster movement: bank energy, then up to two passes so a
-/// `Fast` monster can act twice. A pass that moves nobody ends the round.
 /// Everything a mob's turn is decided against that is the same for every mob
 /// on the floor: where the player is, what they can see, and what the ground
 /// looks like.
@@ -178,6 +176,8 @@ impl AiCtx<'_> {
     }
 }
 
+/// One full round of monster movement: bank energy, then up to two passes so a
+/// `Fast` monster can act twice. A pass that moves nobody ends the round.
 fn monster_round(world: &mut World, ctx: &mut AiCtx) {
     {
         let actors: Vec<Entity> = world

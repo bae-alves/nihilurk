@@ -58,8 +58,8 @@ fn each_menu_shows_exactly_what_its_verb_can_act_on() {
     assert_eq!(pack_rows(&mut w, PackMode::PutOn), vec![5]);
 }
 
-/// Every mode, for the table tests below to walk. An array's length cannot
-/// catch a new mode, so `all_lists_every_mode` does.
+/// Every mode, for the table tests below to walk. Nothing catches a mode
+/// added to the enum and not here.
 const ALL: [PackMode; 11] = [
     PackMode::Browse,
     PackMode::Use,

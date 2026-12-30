@@ -55,7 +55,7 @@ use crate::shake::{Shake, ShakeKind, kick_shake};
 use crate::state::Ending;
 
 // --- Tuning constants ------------------------------------------------------
-// Defined and documented in `constants.rs`.
+// Defined and documented in `crate::constants::combat`.
 //
 //   EXCELLENT_HIT_CHANCE / EXCELLENT_HIT_DICE  the player's Nd[power] crit
 //   CHIP_DAMAGE                                the player's guaranteed-1 floor

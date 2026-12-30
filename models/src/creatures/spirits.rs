@@ -1,7 +1,6 @@
 //! `Faction::Spirits`: neutral until crossed. A spirit fights nobody on its
 //! own — see `crate::ai::hostile` and the `MovementType::Confused` wiring
-//! on its bestiary row — but two things turn every spirit on the player for
-//! good, permanently, for the rest of the run:
+//! on its bestiary row — but two things turn every spirit on the player:
 //!
 //! 1. [`crate::components::Alignment`] reaching a pole (±[`ALIGNMENT_POLE`]): every spirit
 //!    that poofs pulls it one step toward its own kind.
@@ -31,7 +30,7 @@ use crate::helpers::item_label;
 use crate::items::stow;
 use crate::map::GameRng;
 
-/// Flips [`SpiritsHostile`] for good, logs the one line it's ever said with,
+/// Flips [`SpiritsHostile`], logs the one line it's ever said with,
 /// and sends every spirit still standing from its peaceful wander
 /// (`MovementType::Confused`) into a proper hunt (`MovementType::Chase`) —
 /// otherwise "hostile" would mean nothing but "fights back if bumped into".
@@ -148,7 +147,7 @@ pub fn is_peaceful_spirit(world: &World, target: Entity) -> bool {
 
 /// Nudges the player's [`Alignment`] by `delta` — [`ALIGNMENT_STEP`] either
 /// way, by the spirit's kind — clamped to `±`[`ALIGNMENT_POLE`].
-/// Reaching either pole challenges the balance the same way a direct hit
+/// Reaching either pole challenges the balance the same way a wound
 /// does. A no-op if `player` has no `Alignment` (never true for the real
 /// player, but a scripted test entity might skip it).
 pub fn shift_alignment(world: &mut World, player: Entity, delta: i8) {

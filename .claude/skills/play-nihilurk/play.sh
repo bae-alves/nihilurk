@@ -18,7 +18,7 @@
 # Options:
 #   -s SEED    reproducible run (default 1)
 #   -S LIST    NIHILURK_SPAWN: names dropped around the player on every floor
-#              ("cursed -2 long sword,arrow x13" works); a name that -content
+#              ("cursed -2 sword,arrow x13" works); a name that -content
 #              does not list is warned about, since the game skips it silently
 #   -L LEVEL   NIHILURK_LEVEL: battlefield, labyrinth, vault, bee, castle, island
 #   -a ARGS    more game flags, one quoted string (e.g. "-b lurk")

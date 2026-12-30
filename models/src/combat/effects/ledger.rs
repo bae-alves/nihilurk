@@ -117,11 +117,10 @@ impl Grant {
 /// that, the way it always has, and `world.get::<FireImmune>(e)` is still the
 /// question the fire code asks.
 ///
-/// One id may appear more than once, and that is the point. A creature born
-/// fire-immune and also wearing a ring of fire resistance holds two entries;
+/// One id may appear more than once, and that is the point. A troll born
+/// regenerating and also wearing a ring of regeneration holds two entries;
 /// taking the ring off removes one and the component stays, because the other
-/// entry is still there. The three overlapping bitsets this replaced had to
-/// intersect each other to work that out at every removal site.
+/// entry is still there.
 #[derive(Component, Clone, Default, Debug)]
 pub struct Effects(pub Vec<Held>);
 

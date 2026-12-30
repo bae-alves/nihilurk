@@ -53,12 +53,7 @@ const BEAR_TRAP: usize = index_of!(crate::traps::TRAPS, "bear trap");
 
 /// *When* an ability fires. One variant per moment the game has.
 ///
-/// This is the field that replaced two tables with one. Before it, a moment
-/// was a table — and a moment nobody had written a table for was an `if`
-/// welded into whichever system happened to be standing there. Six of the
-/// bestiary's markers reached no table at all for exactly that reason.
-///
-/// Adding a seventh moment is a variant here, one arm in the driver that
+/// Adding a sixth moment is a variant here, one arm in the driver that
 /// fires it, and nothing else. Adding an ability *at* an existing moment is
 /// one row.
 #[derive(Clone, Copy, PartialEq)]
@@ -103,18 +98,15 @@ pub struct Ability {
     /// The player's alone. Every weapon trick in this file is: a monster that
     /// steals, catches or spawns wielding an estoc still fights the plain way.
     ///
-    /// A field rather than a line in four different bodies, which is what it
-    /// was — and a gate written four times is a gate that can be forgotten
-    /// the fifth.
+    /// A field, so no trick's body has to remember the gate.
     pub player_only: bool,
     /// The mechanic. `target` is the creature on the other end for the
     /// moments that have one, and `None` where there isn't.
     ///
-    /// Reports whether it did anything. Only [`Moment::EachTurn`] reads the
-    /// answer — a ring of regeneration wins its roll every other turn and must
-    /// be silent on the ones where there was nothing left to mend — but every
-    /// row returns it, so a moment that grows a use for it later needs no new
-    /// signature.
+    /// Reports whether it did anything. The flavour line waits on the answer —
+    /// a ring of regeneration wins its roll every other turn and must be
+    /// silent on the ones where there was nothing left to mend — and so does
+    /// the look reticle ([`fire_on_targeted`]).
     pub action: fn(&mut World, Entity, Option<Entity>) -> bool,
     /// Logged when the mechanic did something, for the moments that speak.
     /// Written in the second person, so only the player is told.
@@ -137,10 +129,6 @@ impl Ability {
 }
 
 /// Every ability in the game, at every moment it can fire.
-///
-/// One list. It was two — `PASSIVE_ABILITIES` and `ON_HIT_ABILITIES` — plus
-/// six markers that had no list at all and were welded into `ai`, `combat`
-/// and `took_damage` instead.
 pub const ABILITIES: &[Ability] = &[
     // --- on a blow that lands -------------------------------------------
     row(
@@ -267,7 +255,7 @@ const fn hit(glancing: bool, lethal: bool) -> Moment {
 /// The battle axe's cleave: every other monster standing next to the wielder
 /// when their swing lands takes the same swing, right along with the target
 /// already struck — the player's [`Helper`](crate::Helper) ducks it. A no-op for anything not
-/// wielding one — the engine calls this after every player attack rather than
+/// wielding one — [`crate::combat::melee_attack`] calls this after every player attack rather than
 /// checking first.
 pub fn cleave_attack(world: &mut World, attacker: Entity, already_hit: Entity) {
     if !is_player(world, attacker) || world.get::<Cleaves>(attacker).is_none() {
@@ -327,7 +315,7 @@ fn chaos_recoil(world: &mut World, attacker: Entity, _target: Option<Entity>) ->
     true
 }
 
-/// Spikemail's barbs: 1d2 to whoever struck the wearer, straight to their
+/// The spike suit's barbs: 1d2 to whoever struck the wearer, straight to their
 /// HP -- their armour never gets a roll against it.
 fn spike_prick(world: &mut World, _wearer: Entity, attacker: Option<Entity>) -> bool {
     let Some(attacker) = attacker else {
@@ -367,7 +355,7 @@ fn corrode(world: &mut World, _attacker: Entity, target: Option<Entity>) -> bool
 }
 
 /// "Batty": every blow it lands, the attacker itself tries to hop to a random
-/// adjacent tile right afterward — the bat's (and the phantom's) erratic
+/// adjacent tile right afterward — the foxbat's (and the phantom's) erratic
 /// flitting. A no-op when nothing open is free to land on. The hop lands after
 /// `trap_system` has run, so it springs what it lands on itself
 /// ([`crate::traps::spring_under`]) rather than tagging
@@ -397,7 +385,7 @@ fn batty_hop(world: &mut World, attacker: Entity, _target: Option<Entity>) -> bo
 
 /// The ice monster's freeze: [`ICE_MONSTER_PARALYZE_CHANCE`] on every clean
 /// hit of locking the victim's limbs up outright — the same paralysis a
-/// potion does.
+/// thunderbolt deals.
 fn freezing_touch(world: &mut World, _attacker: Entity, target: Option<Entity>) -> bool {
     let Some(target) = target else {
         return false;
@@ -501,7 +489,7 @@ fn bind_victim(world: &mut World, attacker: Entity, target: Option<Entity>) -> b
 ///
 /// [`crate::effects::Petrified`] costs the player their turns exactly as sleep
 /// does, and protects them while it lasts: nothing in the dungeon gets more
-/// than a chip through stone, and nothing but a war hammer takes their last
+/// than a chip through stone, and nothing but a mace or a greatclub takes their last
 /// point.
 ///
 /// A no-op for anything that isn't the player looking upon a [`Gorgon`]: a

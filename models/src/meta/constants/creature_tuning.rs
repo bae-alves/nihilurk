@@ -50,7 +50,7 @@ pub mod monsters {
 
     /// How many turns a medusa's gaze leaves the player standing as stone.
     /// Long enough to be the fight's whole shape and short enough to live
-    /// through — nothing can kill a petrified player but a war hammer, so this
+    /// through — nothing can kill a petrified player but a mace or a greatclub, so this
     /// is a toll in turns rather than in HP. See
     /// `crate::abilities::medusa_gaze`.
     pub const PETRIFY_TURNS: u32 = 5;
@@ -150,7 +150,7 @@ pub mod spirits {
 /// `ABILITIES` table in `crate::abilities`). The effect markers carry no
 /// numbers; the table row names one of these.
 pub mod abilities {
-    /// A ring of aggravate monster: the odds, on each turn its bearer acts, that
+    /// [`crate::effects::AggravatesMonsters`]: the odds, on each turn its bearer acts, that
     /// everything on the floor learns where they are.
     pub const AGGRAVATES_MONSTERS_CHANCE: f64 = 0.10;
 

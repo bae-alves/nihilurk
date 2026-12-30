@@ -34,8 +34,8 @@ pub fn known_quality(world: &World, item: Entity) -> bool {
 
 /// The enchantment plus `item` carries — whichever bonus its kind rolled
 /// (a weapon's [`PowerBonus`], a suit of armour's [`ArmorBonus`], a launcher's
-/// [`ThrowBonus`]) — or `0` for anything [`crate::catalog::enchant_equipment`]
-/// never touched. Never more than one of the three is actually nonzero; adding
+/// [`ThrowBonus`], a ring of health's [`MaxHpBonus`]) — or `0` for anything [`crate::catalog::enchant_equipment`]
+/// never touched. Never more than one of the four is actually nonzero; adding
 /// them saves asking which kind of gear this is.
 pub(crate) fn enchantment_plus(world: &World, item: Entity) -> i32 {
     world.get::<PowerBonus>(item).map(|b| b.0).unwrap_or(0)
@@ -46,7 +46,7 @@ pub(crate) fn enchantment_plus(world: &World, item: Entity) -> i32 {
 
 /// Adds `item`'s enchantment plus, curse status and vorpal bane to `base`,
 /// once [`known_quality`] says they're visible — `"+1 ring mail"`, `"-2
-/// dagger (cursed)"`, `"long sword (vorpal vs. orc)"`. Silently returns `base`
+/// dagger (cursed)"`, `"sword (vorpal vs. orc)"`. Silently returns `base`
 /// untouched beforehand, and for anything with none of the three to show.
 fn annotate_quality(world: &World, item: Entity, base: String) -> String {
     if !known_quality(world, item) {
@@ -211,7 +211,7 @@ pub fn with_article(world: &World, item: Entity) -> String {
 /// The indefinite article that reads correctly before `s`: `"an"` before a
 /// vowel sound, `"a"` otherwise. The one place this rule lives — [`Name::article`]
 /// and [`crate::TrapDef::display_article`] both defer here, and it works on any
-/// display string, not just a [`Name`] (an appearance is not a [`Name`]).
+/// display string, not just a [`Name`].
 /// Good enough for nihilurk's vocabulary — no "an hour" / "a unicorn" edge cases.
 pub fn article_for(s: &str) -> &'static str {
     match s.chars().next() {

@@ -9,7 +9,8 @@
 //! a rule could read: this is a reflex agent, not a planner.
 //!
 //! **A mob perceives only while it stands in the player's view.** Out of view it
-//! does nothing, with two exceptions that do not need a percept to act on: an
+//! does nothing, unless it is a charmed ally, which perceives the whole floor.
+//! Two others act out of view without needing a percept: an
 //! [`Aggravated`](crate::components::Aggravated) monster makes a beeline for
 //! the noise, and the player's [`Helper`](crate::components::Helper) heels. Both go back to their rule set the moment they are in view.
 //!
@@ -45,7 +46,8 @@ pub struct Sighting {
 pub struct Percept<'a> {
     /// Where the mob stands.
     pub at: Position,
-    /// Whether the mob stands on a tile the player can see. When it does not,
+    /// Whether the mob stands on a tile the player can see, or is a charmed
+    /// ally, which counts as in view anywhere. When it is not,
     /// [`think`] never consults the rule set.
     pub in_view: bool,
     /// Where the player stands, noticed or not.
@@ -77,8 +79,9 @@ pub struct Percept<'a> {
     /// Where an [`Aggravated`](crate::components::Aggravated) mob is heading.
     /// Out of view, it goes there.
     pub aggravated: Option<Position>,
-    /// Everything it would fight that stands where the player can see, nearest
-    /// first, ties broken by tile. The player is only in here once noticed.
+    /// Everything it would fight that stands where the player can see (anywhere
+    /// on the floor, for a charmed ally), nearest first, ties broken by tile. The
+    /// player is only in here once noticed.
     pub foes: Vec<Sighting>,
     /// The floor, for asking what can be walked on or seen through.
     pub map: &'a Map,
@@ -192,8 +195,8 @@ pub static CHASER: RuleSet = RuleSet {
 };
 
 /// A charmed monster: the chaser's loop pointed at the monsters, with its
-/// spell held back from the player. It goes for the nearest monster in view
-/// and does nothing when there is none. Not the Helper, so it does not heel.
+/// spell held back from the player. It goes for the nearest monster on the
+/// floor and does nothing when there is none. Not the Helper, so it does not heel.
 pub static ALLY: RuleSet = RuleSet {
     name: "ally",
     leashed: false,

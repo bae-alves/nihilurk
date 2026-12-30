@@ -476,7 +476,3 @@ fn coins_stack_and_all_pay_at_the_stairs() {
     assert_eq!((f.power + f.armor) - (power + armor), 3);
     assert!(w.get::<Plated>(p).is_none());
 }
-
-// ---------------------------------------------------------------------------
-// The row is the coin
-// ---------------------------------------------------------------------------

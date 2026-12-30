@@ -8,12 +8,11 @@ use super::*;
 // ===========================================================================
 
 /// The display name of anything the player can be told about — a monster, an
-/// item on the floor, the hero. Item type-keys ([`Potion`] &c.) still carry
-/// this: the appearance shown before identification is swapped in on top of it
-/// by `crate::identify`.
+/// item on the floor, the hero. `crate::identify` builds what the player reads
+/// out of it: a plus, a curse, or that neither is known yet.
 #[derive(Component)]
 pub struct Name {
-    /// The name. `crate::identify` swaps another in for display where the thing is not yet identified.
+    /// The bare name, without the plus or curse `crate::identify` puts on it.
     pub what: String,
 }
 
@@ -56,8 +55,8 @@ pub struct Renderable {
 /// each other; `Ally` fights the monsters. A [`Helper`] is an `Ally`.
 ///
 /// `Spirits` is its own side: peaceful toward everyone until
-/// [`SpiritsHostile`] flips, at which point it reads hostile toward the
-/// player and their allies exactly like `Monster` does. See
+/// [`SpiritsHostile`] flips, at which point it fights
+/// everyone but its own. See
 /// `crate::ai::hostile`.
 ///
 /// Appended, not filed under M: a save encodes a variant by its position
@@ -66,11 +65,12 @@ pub struct Renderable {
 pub enum Faction {
     /// The player, and the one side every [`Faction::Monster`] hunts.
     Player,
-    /// Fights [`Faction::Player`] and [`Faction::Ally`], never another monster.
+    /// Fights [`Faction::Player`], [`Faction::Ally`] and hostile spirits, never
+    /// another monster.
     Monster,
     /// On the player's side: fights [`Faction::Monster`].
     Ally,
-    /// Peaceful toward everyone until [`SpiritsHostile`] is set.
+    /// Peaceful toward everyone while [`SpiritsHostile`] is unset.
     Spirits,
     /// Part of the scenery that happens to block a tile, like an
     /// [`IceCube`](crate::ice::IceCube): hostile to no one.
@@ -80,39 +80,35 @@ pub enum Faction {
 /// The hidden pull between the demons (cacodaemons) and the angels/sphynx/
 /// elves (eudaemons): minus [`ALIGNMENT_POLE`](crate::constants::spirits::ALIGNMENT_POLE)
 /// is fully cacodaemon-aligned, plus that fully eudaemon-aligned, `0` neutral.
-/// Interacting with a cacodaemon spirit moves this toward its pole by
+/// A cacodaemon spirit going out in a poof moves this toward its pole by
 /// [`ALIGNMENT_STEP`](crate::constants::spirits::ALIGNMENT_STEP), a eudaemon
 /// spirit toward the other. Gaining a Helper moves it
 /// [`HELPER_GAINED_ALIGNMENT`](crate::constants::spirits::HELPER_GAINED_ALIGNMENT),
 /// blowing one up (explosion or system shock)
 /// [`HELPER_BLOWN_UP_ALIGNMENT`](crate::constants::spirits::HELPER_BLOWN_UP_ALIGNMENT).
-/// Reaching either pole flips
-/// [`SpiritsHostile`] for good. A player-only stat, so it lives on the
+/// Reaching either pole flips [`SpiritsHostile`]. A player-only stat, so it lives on the
 /// player entity the same way [`Fighter`]/[`Spellset`] do rather than as a
 /// bare resource.
 #[derive(Component, Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub struct Alignment(pub i8);
 
-/// Whether the spirits have turned on the player for good this run: either
-/// [`Alignment`] reached a pole, or the player landed a direct hit (melee or
-/// a fired/thrown shot — never an AoE blast or a trap) on a peaceful spirit.
-/// Permanent once set; there is no path back down except starting a new run.
+/// Whether the spirits have turned on the player: either [`Alignment`] reached
+/// a pole, or a peaceful spirit was wounded, whoever or whatever did it (see
+/// `crate::spirits::on_wounded`). Only a scroll of atonement unsets it.
 #[derive(Resource, Default, Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct SpiritsHostile(pub bool);
 
-/// Which way a spirit's row pulls [`Alignment`] when the player interacts
-/// with it peacefully: a cacodaemon (the demons) one way, a eudaemon (the
+/// Which way a spirit's row pulls [`Alignment`] when it goes out in a
+/// poof: a cacodaemon (the demons) one way, a eudaemon (the
 /// angel, sphynx, sylphid, salamander, undine, gnome) the other, each by
 /// [`ALIGNMENT_STEP`](crate::constants::spirits::ALIGNMENT_STEP). Set from
 /// `crate::monsters::MonsterDef::spirit_kind`, not saved — cheap to rebuild
 /// from the bestiary row on load, the same way `Grants` is.
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SpiritKind {
-    /// A demon: interacting with it moves [`Alignment`] toward the cacodaemon
-    /// pole.
+    /// A demon: its poof moves [`Alignment`] toward the cacodaemon pole.
     Cacodaemon,
-    /// An angel or kin: interacting with it moves [`Alignment`] toward the
-    /// eudaemon pole.
+    /// An angel or kin: its poof moves [`Alignment`] toward the eudaemon pole.
     Eudaemon,
 }
 

@@ -650,10 +650,10 @@ fn sleep_the_reader(world: &mut World, user: Entity) {
 }
 
 // ---------------------------------------------------------------------------
-// Food detection
+// Mundane detection
 // ---------------------------------------------------------------------------
 
-/// Scroll of food detection: the mundane half of a floor's contents —
+/// Scroll of mundane detection: the mundane half of a floor's contents —
 /// everything a potion of magic detection would sniff past as beneath its notice
 /// — is [`crate::Detected`] where it lies, drawn dimly until the reader leaves
 /// the floor, and turned up if it was stashed

@@ -160,7 +160,7 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 
 /// Every place `body` names one of `effects` outside the ledger.
 ///
-/// `effects.rs` defines attaching and detaching, in terms of a type
+/// `effects/ledger.rs` defines attaching and detaching, in terms of a type
 /// parameter rather than any named effect — there is nothing there for
 /// this to match, so it needs no exemption and gets none.
 fn audit_source(effects: &HashSet<String>, body: &str) -> syn::Result<Vec<Offence>> {

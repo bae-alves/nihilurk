@@ -178,7 +178,7 @@ fn out_of_view(w: &mut World) -> Position {
     panic!("the whole floor is in view");
 }
 
-/// A stand-in floor item: `spawn_random_item` is private, so just drop a scroll.
+/// A stand-in floor item. Which one does not matter, so it is a scroll.
 fn spawn_random_item_for_test(w: &mut World, pos: Position) -> Entity {
     spawn_named(w, "scroll of identify", pos).unwrap()
 }

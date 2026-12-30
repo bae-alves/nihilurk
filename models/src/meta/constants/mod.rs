@@ -27,7 +27,7 @@
 //! * **RNG salts** and the neighbour-offset tables. Structural, not balance.
 //!   The grid and special-level dials are here ([`layout`], [`special_levels`]),
 //!   with the caveat that moving one moves every layout on every seed.
-//! * A few one-off numbers still sit where they fire: spikemail's prick
+//! * A few one-off numbers still sit where they fire: the spike suit's prick
 //!   (`abilities::spike_prick`), the relic's `Value` (`spawn_element_of_yoord`),
 //!   and the `-anim-rate` clamp (`engine/src/main.rs`).
 

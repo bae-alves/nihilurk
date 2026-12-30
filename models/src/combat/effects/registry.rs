@@ -169,7 +169,7 @@ macro_rules! effects {
     };
 }
 
-// The table itself. Its rules are documented on `EFFECTS` below, which is
+// The table itself. Its rules are documented on `EFFECTS` above, which is
 // what a reader reaches for.
 effects! {
     "fire_immune" => FireImmune, beware strings::beware_fireproof(), feel strings::feel_fireproof();
@@ -222,11 +222,9 @@ effects! {
     "confusing_touch" => ConfusingTouch, beware strings::beware_confusing_touch();
     "bided" => Bided;
     // The holds. Each ends on its own clock, so a creature can be both asleep
-    // and pinned and come out of each when its own turns run out — where the
-    // one `Snare` component these replaced could only ever record the most
-    // recent of them.
+    // and pinned and come out of each when its own turns run out.
     "asleep" => Asleep, ends strings::ends_asleep();
-    // The fourth hold, and the one that is not a `HOLDS` row — see `Petrified`.
+    // The fifth hold, and the one that is not a `HOLDS` row — see `Petrified`.
     "petrified" => Petrified, ends strings::ends_petrified();
     "pinned" => Pinned, ends strings::ends_pinned();
     "rooted" => Rooted, ends strings::ends_rooted();

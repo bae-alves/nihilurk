@@ -700,7 +700,8 @@ fn charm_target(world: &mut World, pos: Position) {
 /// borrows a random species' powers for the floor ([`polymorph_player_into`]).
 ///
 /// Either way the creature is left [`Polymorphed`], and polymorphing one that
-/// already is has two outcomes at even odds: system shock ([`system_shock`]),
+/// already is has two outcomes: system shock ([`system_shock`]), at
+/// [`SYSTEM_SHOCK_CHANCE`],
 /// or the creature settles into a chimeric form ([`assume_form`]).
 pub fn polymorph_entity(world: &mut World, victim: Entity) {
     polymorph_entity_with(world, victim, true);

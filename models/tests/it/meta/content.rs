@@ -1,7 +1,7 @@
 //! The content tables themselves, checked as data.
 //!
 //! These tests are the safety net under `docs/how-to/`: they fail when a new
-//! row is malformed, duplicated, or unreachable by name — the four ways adding
+//! row is malformed, duplicated, or unreachable by name — the ways adding
 //! content goes wrong quietly.
 
 use std::collections::HashSet;
@@ -152,11 +152,7 @@ fn every_trap_row_can_actually_be_drawn() {
 }
 
 // ---------------------------------------------------------------------------
-// The NIHILURK_SPAWN shortcut
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Identification
+// Swimmers
 // ---------------------------------------------------------------------------
 
 /// A swimmer lives in the water, so only a water tile ever asks for one: the

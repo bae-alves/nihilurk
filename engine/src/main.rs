@@ -1,6 +1,6 @@
 //! The binary: parses the command line into a starting world, builds the turn
 //! schedule ([`models::turn_schedule`]), then runs the read-act-render loop until
-//! [`Ending`] says the run is over. `screen`, `update` and `view` are its own submodules
+//! [`Ending`] says the run is over. The modules below are the terminal's side of it
 //! — everything else the turn touches lives in `models`.
 
 mod constants;
@@ -76,7 +76,7 @@ fn find_save(arg: &str, data: &Path) -> Option<PathBuf> {
 }
 
 /// Blocks until the player presses a key (any key, or a specific one). Ignores
-/// key-release events so a single physical press doesn't skip two screens.
+/// the mouse.
 fn wait_for_key(accept: impl Fn(KeyCode) -> bool) -> std::io::Result<()> {
     loop {
         ready::signal_ready()?;

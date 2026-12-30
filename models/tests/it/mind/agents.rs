@@ -1,7 +1,8 @@
 //! Agents: every mob perceives only while it stands in the player's view, and
 //! a rule set turns what it perceives into one action. Out of view it does
-//! nothing, unless it is aggravated (it heads for the shriek) or it is the
-//! player's Helper (it heels).
+//! nothing, unless it is aggravated (it heads for the shriek), it is the
+//! player's Helper (it heels), or it is a charmed ally (it sees the whole
+//! floor).
 
 use crate::common;
 use crate::common::monster;

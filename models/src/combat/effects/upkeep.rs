@@ -11,11 +11,9 @@ use super::*;
 /// Ages every effect held for a number of turns, and ends the ones that run
 /// out.
 ///
-/// One system for every timed effect there will ever be. It replaced
-/// `snare_system`, which did this for exactly one component and could not have
-/// done it for a second without being copied.
+/// One system for every timed effect there will ever be.
 ///
-/// Runs at the very top of the turn, in the slot `snare_system` held, so a
+/// Runs at the very top of the turn, so a
 /// creature's last turn of being held is spent held.
 ///
 /// Assumes nothing: `smoke_system`, the only step before it, ages puffs and
@@ -87,7 +85,7 @@ pub struct Chip {
 /// `None` when the target is not stone, which is the caller's signal to
 /// resolve and report the hit its own way.
 ///
-/// The one thing stone does not stop is a war hammer — see
+/// The one thing stone does not stop is a mace or a greatclub — see
 /// `crate::combat`, which asks whether the attacker carries
 /// [`ShattersStone`] before it asks this at all. A hit with no attacker behind
 /// it (a ray, a flame, a falling dart) has nothing to ask.
@@ -187,9 +185,8 @@ pub fn turns_left(world: &World, entity: Entity, grant: Grant) -> Option<u32> {
 /// Derived from [`EFFECTS`] rather than listed separately, so a new marker
 /// cannot be left out of `Look`'s warnings.
 ///
-/// A wielded launcher is the one entry that is not a marker — it is a question
-/// about gear, not a property of the creature — so it is asked separately and
-/// last.
+/// A wielded launcher and a known spell are the two entries that are not
+/// markers, so they are asked separately and last.
 pub fn dangers_of(world: &World, entity: Entity) -> Vec<&'static str> {
     let mut seen: Vec<&'static str> = EFFECTS
         .iter()

@@ -11,8 +11,8 @@
 //!
 //! 1. **The map.** A floor's layout is a pure function of `(seed, depth)`
 //!    ([`crate::map::layout_rng`]), so [`regenerate_map`] rebuilds it exactly
-//!    on load. Only the dark-room mask rides along, because a wand of light
-//!    edits it.
+//!    on load. Two things ride along: the dark-room mask, because a wand of
+//!    light edits it, and the tiles a wand of digging opened.
 //! 2. **The whole cosmetic layer** — bloodstains, corpse marks, lingering
 //!    smoke, live particles, the screen shake, the scorekeeper's flash, and
 //!    `FxRng` itself. None of it is gameplay, none of it is replayed, and
@@ -120,10 +120,6 @@ fn u8_to_color(n: u8) -> Color {
     }
 }
 
-/// One saved entity. Every component slot is an `Option`, which postcard encodes
-/// as a single discriminant byte when empty — so absent components cost 1 byte
-/// each with no field-name overhead. String fields borrow straight from the ECS
-/// on save and from the file buffer on load.
 /// How long a saved effect was being held for.
 ///
 /// Deliberately **not** [`Lifetime`]: there is no `WhileEquipped` variant,
@@ -183,6 +179,10 @@ impl SavedEffect {
     }
 }
 
+/// One saved entity. Every component slot is an `Option`, which postcard encodes
+/// as a single discriminant byte when empty — so absent components cost 1 byte
+/// each with no field-name overhead. String fields borrow straight from the ECS
+/// on save and from the file buffer on load.
 #[derive(Serialize, Deserialize)]
 struct EntitySave<'a> {
     position: Option<(u16, u16)>,
@@ -537,8 +537,8 @@ fn dug_tiles(world: &World) -> Vec<u32> {
 /// that zero is a fair restart for.
 ///
 /// Fails with the I/O error if `path` cannot be created or written, and wraps a
-/// serialisation failure in [`std::io::ErrorKind::Other`]. A failed write can
-/// leave a truncated file at `path`.
+/// serialisation failure in [`std::io::ErrorKind::Other`]. A failed write leaves
+/// the old file at `path` whole (see `write_atomically`).
 ///
 /// Panics if the world has no [`PlayerName`], [`Depth`], [`RngSeed`],
 /// [`GameRng`] or [`Map`] resource. A world set up by the engine and

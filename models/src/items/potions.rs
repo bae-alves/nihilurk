@@ -8,15 +8,15 @@
 //! * **A permanent change to the drinker's body** — healing, gain strength,
 //!   poison, restore strength. These reach straight into [`Fighter`] and stay
 //!   there; no staircase gives them back.
-//! * **A condition** — blindness, confusion, paralysis, haste. These are the
+//! * **A condition** — blindness, confusion. These are the
 //!   verbs in [`crate::conditions`], which knows the difference between the
 //!   player (a marker component the input loop reads) and a monster (a random
-//!   walk, or a slower tempo). They ride along until a staircase or a wand of
-//!   cancellation lifts them.
+//!   walk). A staircase or a wand of cancellation lifts either; confusion also
+//!   wears off on its own.
 //! * **Something that only means anything to the player** — the two detections,
 //!   see invisible, raise level. A monster that swallows one of these is simply
 //!   a monster that swallowed a mouthful of glass: the dose reports that nothing
-//!   visible happened, and the potion keeps its secret.
+//!   visible happened.
 
 use bevy_ecs::{entity::Entity, prelude::With, world::World};
 
@@ -53,8 +53,7 @@ pub fn confusion(world: &mut World, user: Entity) -> bool {
     )
 }
 
-/// Potion of fruit juice: nothing happens, and it reports nothing, so a thrown
-/// one never gives itself away.
+/// Potion of fruit juice: nothing happens, and it reports nothing.
 pub fn fruit_juice(world: &mut World, user: Entity) -> bool {
     flavour(world, user, strings::potion_fruit_juice())
 }
@@ -117,7 +116,7 @@ pub fn detonate_potion(world: &mut World, potion: Entity, shooter: Option<Entity
 // The body
 // ---------------------------------------------------------------------------
 
-/// Healing and extra healing: fills the drinker back up and raises their
+/// The potion of healing's dose: fills the drinker back up and raises their
 /// ceiling by `max_hp_gain` for good. Raising the ceiling is the point as much
 /// as the refill is — nothing else in the dungeon grows the hero's HP pool, so
 /// a potion of healing drunk at full health is not wasted.
@@ -309,7 +308,7 @@ pub fn detect_magic(world: &mut World, user: Entity) -> bool {
 /// value of the potion) puts it on the map. The Element of Yoord answers to
 /// every sense there is ([`is_the_relic`]).
 ///
-/// Also the *dividing line* between the two detections: a scroll of food
+/// Also the *dividing line* between the two detections: a scroll of mundane
 /// detection turns up precisely what this rejects (see
 /// `super::scrolls::detect_mundane_items`), so between them they find
 /// everything on the floor exactly once.
@@ -357,8 +356,7 @@ pub fn is_the_relic(world: &World, item: Entity) -> bool {
 ///
 /// On Depth 1 there is no floor above, and what happens then turns on the relic.
 /// Carrying it, the potion takes the last step for you and the run is won — an
-/// alternate victory, and the reason a potion of raise level is worth hoarding
-/// rather than drinking to find out what it is. Without it there is nothing up
+/// alternate victory, and the reason a potion of raise level is worth hoarding. Without it there is nothing up
 /// there to rise *to*, and the dungeon finds that funny.
 pub fn raise_level(world: &mut World, user: Entity) -> bool {
     if world.get::<Player>(user).is_none() {
@@ -385,9 +383,8 @@ pub fn raise_level(world: &mut World, user: Entity) -> bool {
 // The ones that are only a taste
 // ---------------------------------------------------------------------------
 
-/// Fruit juice and plain water: a line and nothing else. They report *no* effect
-/// on purpose, so a monster you lob one at never tells you which of the two it
-/// was — and neither does a floor-full of unidentified vials.
+/// Fruit juice and plain water: a line and nothing else. They report *no* effect,
+/// because there is none.
 fn flavour(world: &mut World, user: Entity, player_line: &str) -> bool {
     let msg = actor_line(world, user, player_line, strings::potion_flavour_mob());
     world.resource_mut::<GameLog>().add(msg);

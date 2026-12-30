@@ -183,7 +183,7 @@ pub fn process_input_and_update(world: &mut World) -> std::io::Result<bool> {
 /// Everything [`process_input_and_update`] does once it is holding a key:
 /// Ctrl+C, the rule that no other Ctrl key does anything (Ctrl+Alt is how
 /// Windows reports AltGr, so it passes), the `--MORE--` gate, the universal
-/// escape hatch, and the four input contexts.
+/// escape hatch, and whichever menu, prompt or reticle has the keyboard.
 ///
 /// Split out from the read so the whole modal stack can be exercised without a
 /// terminal — `read()` blocks, and a state machine that can only be tested by
@@ -531,8 +531,8 @@ fn aim_cursor_to(world: &mut World, new_x: i16, new_y: i16) -> bool {
 }
 
 /// While looking, reads out whatever the reticle now sits on — called after
-/// every cursor move (arrow keys, `Tab`) as well as the moment `L` opens it,
-/// so `l` then `Tab Tab Tab` reads off everything in view with no `Enter`
+/// every cursor move (arrow keys, `Tab`) as well as the moment `;` opens it,
+/// so `;` then `Tab Tab Tab` reads off everything in view with no `Enter`
 /// needed in between. A no-op for every other reticle purpose; those only
 /// ever announce on confirm ([`fire_at_target`]).
 fn announce_look(world: &mut World) -> bool {
@@ -555,7 +555,7 @@ fn announce_look(world: &mut World) -> bool {
 
 /// Looking is not free when the thing you are looking at looks back.
 ///
-/// A medusa petrifies whoever turns their attention on it, and `L` is turning
+/// A medusa petrifies whoever turns their attention on it, and `;` is turning
 /// your attention on it — the reticle is the player's eyes, and a reticle that
 /// could rest on a gorgon in perfect safety would be a way to scout the floor
 /// that nothing else in the game offers. So look mode fires
@@ -679,7 +679,7 @@ fn fire_at_target(world: &mut World) -> std::io::Result<bool> {
     Ok(models::queue_use(world, player, item, Some(target)))
 }
 
-/// `L`: open the aiming reticle in look mode — the one reticle purpose that
+/// `;`: open the aiming reticle in look mode — the one reticle purpose that
 /// queues nothing and spends no turn, confirmed by [`fire_at_target`].
 fn begin_look(world: &mut World) -> std::io::Result<bool> {
     let player = player_entity(world);
@@ -1009,7 +1009,7 @@ fn step_row(rows: &[usize], from: usize, dir: isize) -> usize {
 /// the highlighted row.
 ///
 /// Which rows exist at all is [`PackMode`]'s business (`pack_rows`), and so is
-/// what "act" means: browsing opens the Use / Throw / Drop modal, every other
+/// what "act" means: browsing opens the Use / Throw / Drop / Info modal, every other
 /// mode carries its own verb and commits on the spot. Returns whether a turn
 /// was spent — only a committed Use or Drop can.
 fn navigate_pack(world: &mut World, key: KeyEvent, current_selected: usize) -> bool {
@@ -1068,8 +1068,8 @@ const SPELL_KEYS: [char; 4] = ['q', 'w', 'e', 'r'];
 
 /// A keypress while walking the map: a run, a command, or a single step.
 ///
-/// Movement is vi keys, arrows and the numpad. WASD is not: those four letters
-/// are commands (`a` use, `d` drop, `w` wield, plus `W` wear).
+/// Movement is vi keys, arrows and the numpad. WASD is not: `a`, `d`
+/// and `w` are commands (use, drop, wield), and `W` is wear.
 ///
 /// Quitting is `Esc`, which raises the "Really quit?" prompt, or Ctrl+C, which
 /// doesn't. `Esc` only gets here with no menu open, so mashing it out of a menu
@@ -1438,9 +1438,9 @@ fn toggle_auto_pickup(world: &mut World) {
 }
 
 /// `f`: fire the wielded launcher's first matching projectile — a shortcut for
-/// the pack's `i` → item → Throw path when what's in hand is a bow or
-/// crossbow. Opens the aiming reticle exactly as that path does, pre-loaded
-/// with the first arrow (or quarrel) in the pack; Enter/Space looses it via
+/// the pack's `i` → item → Throw path when what's in hand is a
+/// launcher. Opens the aiming reticle exactly as that path does, pre-loaded
+/// with the first missile in the pack that fits it; Enter/Space looses it via
 /// the ordinary [`fire_at_target`]. A [`Returns`] weapon in hand is thrown
 /// instead ([`aim_returner`]).
 fn begin_fire(world: &mut World) -> std::io::Result<bool> {

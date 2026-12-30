@@ -222,7 +222,7 @@ fn is_fired(world: &World, thrower: Entity, item: Entity) -> bool {
 }
 
 /// A potion, a scroll, a wand or a ring — the small stuff, which carries
-/// [`LIGHT_THROW_RANGE`] instead of the [`THROW_RANGE`] a spear gets.
+/// [`LIGHT_THROW_RANGE`] instead of the [`THROW_RANGE`] a dagger gets.
 fn is_light(world: &World, item: Entity) -> bool {
     world.get::<Potion>(item).is_some()
         || world.get::<Scroll>(item).is_some()
@@ -254,7 +254,7 @@ pub fn throw_reach(world: &World, thrower: Entity, item: Entity) -> i32 {
 /// the bow in their hand. Two things bend it:
 ///
 /// * **A launcher switches the die.** An [`Ammo`] missile asks
-///   whether its thrower has the effect it answers to; if so it rolls its
+///   whether its thrower has the effect it answers to; if so it rolls
 ///   its row's `launched_die` instead of [`ThrownDamage`] — an arrow lobbed by hand
 ///   rolls its `AmmoDef::die`, the same arrow loosed from a bow its
 ///   `AmmoDef::launched_die`. The bow is not consulted — only the effect is, so a
@@ -316,7 +316,7 @@ pub fn draw_one(world: &mut World, thrower: Entity, item: Entity, slot: Option<u
 
 /// The first projectile in `holder`'s pack that answers to whatever launcher
 /// effect they currently carry (`FireArrow` from a drawn bow, `FireQuarrel`
-/// from a crossbow) — pack order, same as the letters the pack screen lists
+/// from a crossbow, `FireDart` from a blowgun) — pack order, same as the letters the pack screen lists
 /// them under. `None` if nothing in the pack matches, whether because the
 /// pack has no ammunition at all or because it's the wrong kind for what's in
 /// hand.
@@ -332,7 +332,7 @@ pub fn first_matching_ammo(world: &World, holder: Entity) -> Option<Entity> {
         .find(|&item| is_fired(world, holder, item))
 }
 
-/// "arrows" or "quarrels" — whichever a drawn launcher on `holder` calls for,
+/// "arrows", "quarrels" or "blowdarts" — whichever a drawn launcher on `holder` calls for,
 /// for a "you have no ___ to fire" refusal. Only meaningful once the caller
 /// has already confirmed a launcher is wielded.
 pub fn ammo_noun(world: &World, holder: Entity) -> &'static str {

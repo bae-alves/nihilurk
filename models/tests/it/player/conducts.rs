@@ -1,4 +1,4 @@
-//! Conducts: the 14 things a run can go without, and what a clean win pays for
+//! Conducts: the 13 things a run can go without, and what a clean win pays for
 //! them. One test per way of breaking one, each with a neighbour that must not.
 
 use bevy_ecs::prelude::*;

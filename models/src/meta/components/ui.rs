@@ -16,7 +16,7 @@ pub struct PlayerName {
 
 // The pack screen's own state — `ItemAction`, `PackMode` and `PackIsOpen` —
 // lives in [`crate::pack`], next to the row filtering that decides what each of
-// its ten modes shows.
+// its eleven modes shows.
 
 /// Whether the `Z` spells menu is open, and which slot the cursor sits on (one
 /// per [`SPELLSET_CAP`](crate::constants::spells::SPELLSET_CAP)). Picking a row — by its letter, or by navigating and confirming
@@ -34,7 +34,7 @@ pub struct SpellsMenu {
 /// Whether the "Really quit?" prompt is up.
 ///
 /// Quitting is the one irreversible thing a keystroke can do — the run is
-/// written out and the terminal goes away — so `Q` and `X` ask first, and a
+/// written out and the terminal goes away — so `Esc` asks first, and a
 /// misfire costs a `n` instead of a session. Ctrl+C is deliberately *not*
 /// routed through here: it is the shell's own kill, a player reaching for it
 /// means it, and a program that argues with Ctrl+C is a program you have to

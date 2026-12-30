@@ -625,8 +625,8 @@ pub fn frost_nova(world: &mut World, cast: SpellCast) {
 }
 
 /// Haste Self: not merely quick. Not merely fast. THE FAST — a rainbow of
-/// fireworks around the caster and every ounce of ceremony a plain potion of
-/// haste never got.
+/// fireworks around the caster and every ounce of ceremony a plain wand of
+/// haste monster never got.
 pub fn haste_self(world: &mut World, cast: SpellCast) {
     let user = cast.user;
     let Some(pos) = world.get::<Position>(user).copied() else {

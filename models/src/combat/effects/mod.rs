@@ -2,9 +2,9 @@
 //!
 //! A property a creature has — burning doesn't hurt it, it sees invisible
 //! things, it hits harder — is a **component on the creature**, never an enum a
-//! subsystem has to recognise. A dragon born fire-immune and a player wearing a
-//! ring of fire resistance both carry [`FireImmune`], so the wand-of-fire code
-//! asks one question and never learns that rings exist.
+//! subsystem has to recognise. A troll born regenerating and a player wearing a
+//! ring of regeneration both carry [`Regenerates`], so the ability table asks
+//! one question and never learns that rings exist.
 //!
 //! Two kinds of effect live here:
 //!
@@ -12,7 +12,7 @@
 //!   read as a plain query filter: `Query<&Viewshed, With<SeesInvisible>>`.
 //! * **Modifiers** ([`PowerDie`], [`ArmorBonus`], …) — a number that stacks.
 //!   Combat folds every equipped source together with [`equipped_total`]
-//!   without caring whether it came from a sword, plate mail or a ring.
+//!   without caring whether it came from a sword, plate armor or a ring.
 //! * **Caps** ([`MeleeCap`]) — a ceiling the dice cannot beat. Folded with
 //!   `min` rather than `+`, since the strictest one wins.
 //!

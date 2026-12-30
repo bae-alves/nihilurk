@@ -500,8 +500,9 @@ pub fn regenerate_map(world: &mut World, seed: u64, depth: u8) {
 
 // What a floor is populated *with* is not decided here. Which creature,
 // which item and which trap are weighted draws over the content tables
-// themselves -- MonsterDef::pick, spawn::roll_item and TrapDef::pick. This file
-// decides only how many and where.
+// themselves -- MonsterDef::pick, spawn::roll_item and TrapDef::pick. How many
+// and where is population.rs.
+
 /// The centre tile of every distinct corridor on the floor. A "corridor" is one
 /// 4-connected blob of [`TileType::Passage`] tiles (doors and rooms break the
 /// connection); its centre is the passage tile nearest the blob's centroid, so

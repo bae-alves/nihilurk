@@ -2,14 +2,12 @@
 //!
 //! Every ability in the game is a marker component on a creature plus a
 //! mechanic that fires at some *moment* — a blow that landed, a turn that
-//! passed, a step onto a tile. Two of those moments are tables
-//! (rows in [`ABILITIES`]); the rest are hand-written
-//! into `ai`, `combat`, `traps` and `helpers::took_damage`. Until this file
-//! existed, none of them were covered: 315 tests and not one named `Gorgon`,
-//! a spell or `Splits`.
+//! passed, a step onto a tile. Most of them are rows in
+//! [`ABILITIES`], each naming its [`Moment`]; the rest are hand-written
+//! where they bite, in `ai`, `combat` and `traps`.
 //!
-//! This is a *characterisation* net, written to hold the behaviour still
-//! while the moments are generalised. Two rules shape it.
+//! This is a *characterisation* net: it holds the behaviour still while the
+//! code under it moves. Two rules shape it.
 //!
 //! **A test never asserts a constant**
 //! (`docs/explanation/code-calisthenics.md`). Not "venom drains 1 power" —
@@ -25,7 +23,7 @@
 //! carrying `RustsArmor`* and *something worn in `Slot::Body`*, so they build
 //! those out of components and owe the content tables nothing. Whether the
 //! tables can build their own contents is a different question, already
-//! answered by `tests/it/content.rs` walking `content_names()`.
+//! answered by `models/tests/it/meta/content.rs` walking `content_names()`.
 //!
 //! One exception: `maybe_split` (`monsters.rs`) buds a copy from the bestiary
 //! row its victim shows as, so a fixture with a name this file invented has no
@@ -208,9 +206,9 @@ fn armor_plus(w: &World, item: Entity) -> i32 {
 // The on-hit table: one test per row
 // ---------------------------------------------------------------------------
 
-/// The `SustainsStrength` guard, which is currently written out three times
-/// (`abilities.rs`, `traps.rs`, `spells.rs`). This covers the venom copy; the
-/// other two belong to the trap and spell suites.
+/// The `SustainsStrength` guard lives in `conditions.rs`, where every drain
+/// goes. This covers it from the venom side; the trap and spell suites cover
+/// theirs.
 #[test]
 fn sustained_strength_holds_against_venom() {
     let mut w = arena(1);
@@ -570,8 +568,8 @@ fn a_petrified_player_can_do_nothing_at_all() {
     );
 }
 
-/// `Splits` — reached through `helpers::took_damage`'s hardcoded dispatch,
-/// which Phase 2 turns into a moment.
+/// `Splits` — reached through [`Moment::OnDamaged`], which
+/// `helpers::took_damage` fires.
 ///
 /// **The one test here that touches a content table, and it is forced.**
 /// `maybe_split` buds the copy from the bestiary row the victim shows as, so a

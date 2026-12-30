@@ -8,11 +8,11 @@ use super::*;
 // Marker effects
 // ---------------------------------------------------------------------------
 
-/// Fire does nothing to this creature (the dragon; a ring of fire resistance).
+/// Fire does nothing to this creature (the dragon, a spirit).
 #[derive(Component, Default, Clone, Copy)]
 pub struct FireImmune;
 
-/// Cold does nothing to this creature (the yeti).
+/// Cold does nothing to this creature (the yeti, a spirit).
 #[derive(Component, Default, Clone, Copy)]
 pub struct ColdImmune;
 
@@ -72,7 +72,7 @@ pub struct ConfusingTouch;
 /// The spell Bide: coiled for one blow. Adds
 /// [`crate::constants::combat::BIDE_ATTACK_BONUS`] to the very next attack
 /// `crate::combat::fold_matchup` folds for its bearer, then is spent —
-/// whether that swing hits, glances or misses. A double-striking estoc or a
+/// whether that swing hits, glances or misses. A double-striking rapier or a
 /// cleave only ever sees it on the first swing of the turn. Do anything else
 /// with the turn instead — walk without attacking, use or throw something,
 /// cast another spell — and it is lost the same way, unspent: see
@@ -115,14 +115,14 @@ pub struct Teleportitis;
 ///
 /// A monster that is polymorphed is marked too — permanently, since no floor
 /// ends a monster's polymorph, and a Helper keeps it down the stairs — so
-/// polymorphing anything that holds this is the coin flip between system shock and a chimeric form
+/// polymorphing anything that holds this ends in system shock or a chimeric form
 /// ([`Chimera`], [`FORMS`]).
 #[derive(Component, Default, Clone, Copy)]
 pub struct Polymorphed;
 
 /// Every so often this creature turns into something else (a ring of
-/// polymorph), at [`POLYMORPHITIS_CHANCE`](crate::constants::abilities::POLYMORPHITIS_CHANCE) a turn. Like any other polymorph, it is a coin flip
-/// between a chimeric form and system shock once the bearer is [`Polymorphed`].
+/// polymorph), at [`POLYMORPHITIS_CHANCE`](crate::constants::abilities::POLYMORPHITIS_CHANCE) a turn. A bearer already
+/// [`Polymorphed`] settles into a chimeric form, and never into system shock.
 #[derive(Component, Default, Clone, Copy)]
 pub struct Polymorphitis;
 
@@ -222,8 +222,8 @@ pub fn chimeric_form(world: &World, entity: Entity) -> Option<&'static FormDef> 
 #[derive(Component, Default, Clone, Copy)]
 pub struct ItemUser;
 
-/// Every so often, everything on the floor learns where this creature is (a
-/// ring of aggravate monster). A *passive* ability that fires on a roll rather
+/// Every so often, everything on the floor learns where this creature is.
+/// Nothing in the catalog lends it today. A *passive* ability that fires on a roll rather
 /// than continuously — the odds and the flavour belong to the ability, not to
 /// whatever granted it. See [`crate::abilities`].
 #[derive(Component, Default, Clone, Copy)]
@@ -289,7 +289,7 @@ pub struct ShapeshiftOnKill;
 pub struct MirrorOnKill;
 
 /// Swims: deep water ([`crate::map::TileType::Water`]) is floor to this
-/// creature and a wall to everything else (the eel, the ichthyocentaur). A
+/// creature and a wall to everything else (the eel, the ichthyotaur). A
 /// swimmer is only ever drawn for a water tile; see
 /// [`crate::monsters::MonsterDef::pick_aquatic`] and
 /// [`crate::map::Map::walkable`].
@@ -298,13 +298,13 @@ pub struct Swims;
 
 /// Phasing: terrain means nothing to this creature. It walks through walls
 /// and deep water, and neither the diagonal rule nor the room leash holds it
-/// (the ghost, and the player's Helper).
+/// (the player's Helper).
 #[derive(Component, Default, Clone, Copy)]
 pub struct Phasing;
 
 /// "Batty": every blow this creature lands, it tries to hop to a random
 /// adjacent tile right afterward — landing only if that tile is open and
-/// unoccupied (the bat, the phantom). See [`crate::abilities`].
+/// unoccupied (the foxbat, the phantom). See [`crate::abilities`].
 #[derive(Component, Default, Clone, Copy)]
 pub struct Batty;
 
@@ -381,7 +381,7 @@ pub struct Cleaves;
 #[derive(Component, Default, Clone, Copy)]
 pub struct HeavySwing;
 
-/// The estoc's speed: every attack is thrown this many times in the time a
+/// The rapier's speed, and the lurk's: every attack is thrown this many times in the time a
 /// plainer blade manages once (`crate::combat::resolve_attack` fired back to
 /// back). The number is the total, not the extra, and it is not on the marker:
 /// the grant that lends it says how many — `Grant::counted::<Fencer>(n)` — the
@@ -419,7 +419,7 @@ pub struct Charges;
 
 /// The chain-sickle's whirl: stepping between two tiles both adjacent to the
 /// same enemy lands a free attack on it, no swing spent. See
-/// `crate::abilities::whirl_attack`.
+/// [`crate::combat::try_whirl_attack`].
 #[derive(Component, Default, Clone, Copy)]
 pub struct WhirlOnMove;
 
@@ -444,7 +444,7 @@ pub struct TurboMagic;
 #[derive(Component, Default, Clone, Copy)]
 pub struct DualZap;
 
-/// Spikemail's barbs: every blow that lands on the wearer pricks whoever
+/// The spike suit's barbs: every blow that lands on the wearer pricks whoever
 /// struck it for 1d2, past their armour. See `crate::abilities::spike_prick`.
 #[derive(Component, Default, Clone, Copy)]
 pub struct Spiked;

@@ -1,4 +1,4 @@
-//! The three rings that *do* something rather than *are* something.
+//! The rings that *do* something rather than *are* something.
 //!
 //! Most of the catalog's rings need no code at all: a number on the row becomes
 //! a [`Modifier`](crate::effects::Modifier) component, a `.grants(...)` becomes a
