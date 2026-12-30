@@ -61,7 +61,7 @@ flowchart LR
 
 `player_step` takes one step from, in order, an `AutoExplore` tick, a `TravelCursor` tick, or a blocking read through `process_input_and_update`, and returns whether a turn was spent. Only then does the schedule run, so monsters act only on a spent turn. A fast-move run is the exception: `fast_move_run` steps the schedule itself, turn by turn, without repainting, so a run reads as one jump. The animations and the shake are `rendering.md`'s.
 
-**The schedule's order is load-bearing.** `turn_schedule` in `models/src/meta/schedule.rs` builds it, and the reasons for its edges live there and in two ADRs:
+**The schedule's order is load-bearing.** `turn_schedule` in `models/src/meta/schedule.rs` builds it, `models/tests/it/meta/schedule.rs` pins it step by step, and the reasons for its edges live here and in two ADRs:
 
   * **Everything the player does resolves before `ai`.** The player's step, spell, item use and throw are queued at the key and drained by systems ordered ahead of `ai`, so a zap lands on the tile the player aimed at, not the one the target walked to (`../explanation/adr-0005-aim-resolves-before-the-mobs-move.md`, `../explanation/adr-0008-player-actions-are-queued-intents.md`).
   * **`reveal_mimics` runs before `ai`**, so a xeroc unmasked by the player stepping next to it can lash out the same turn.

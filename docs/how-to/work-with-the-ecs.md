@@ -202,7 +202,7 @@ Components that only *some* of the kind carry stay off the bundle and go on afte
         world.entity_mut(e).insert(Invisible);
     }
 
-**3. A way to reach it by name.** Add the table to `spawn::spawn_named` and to `spawn::content_names`, and the new kind immediately answers to `NIHILURK_SPAWN`, to `-content`, to every test, and to `models/tests/it/meta/content.rs`'s "every name spawns and keeps its name" check. If it is *loot* rather than furniture, implement `ItemDef` and give it a `DROPS` row instead — `add-an-item-category.md` is the full recipe.
+**3. A way to reach it by name.** Add the table to `spawn::spawn_named` and to `spawn::content_names`, and the new kind immediately answers to `NIHILURK_SPAWN`, to `-content`, to every test, and to the unique-name check in `models/tests/it/meta/content.rs`. If it is *loot* rather than furniture, implement `ItemDef` and give it a `DROPS` row instead — `add-an-item-category.md` is the full recipe.
 
 Then the bookkeeping, in order:
 
@@ -382,7 +382,7 @@ Register it in `models/src/meta/schedule.rs` with an explicit `.after()`. There 
         // …
     ));
 
-Then say *why* the edge exists in `../reference/input-and-turn-loop.md`, with the other load-bearing edges. Before you add a step, check whether it belongs at the tail: `ability_system` and `score_turn_system` are both there on purpose (a passive that moves you must land at the top of your next turn; a combo cannot be totalled until the dying is over).
+Then say *why* the edge exists in `../reference/input-and-turn-loop.md`, with the other load-bearing edges, and add the step to `TURN` in `models/tests/it/meta/schedule.rs`. That test wants an edge from each step to the next, so the turn has one order. Before you add a step, check whether it belongs at the tail: `ability_system` and `score_turn_system` are both there on purpose (a passive that moves you must land at the top of your next turn; a combo cannot be totalled until the dying is over).
 
 
 Recipe: decorate without depending on the renderer
@@ -443,7 +443,7 @@ And the one that catches an ECS mistake specifically:
 
     cargo test --test it determinism::
 
-It pins that a seed produces the same walls and the same floor contents it always has. If a change to *when* something is spawned moves that, you have drawn from the wrong RNG stream — see `map::streams::content_rng`.
+It pins that a floor's walls come from the seed and the depth alone, that its contents ignore `GameRng`, and that decoration never moves the run. If one goes red, you have drawn from the wrong RNG stream — see `map::streams`.
 
 
 Appendix: quick check

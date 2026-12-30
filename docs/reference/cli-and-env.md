@@ -91,7 +91,7 @@ hold of you.
 
 Four consequences worth knowing before you pick a monster:
 
-  * **You start with nothing.** The ring mail, mace, short bow, quiver and
+  * **You start with only the row's own gear.** The ring mail, mace, short bow, quiver and
     potion are *nihil's* kit.
   * **Only a species that uses items can wear them.** That is the bestiary's
     own `ItemUser` mark -- the orc, the centaur and the vampire are among the
@@ -104,6 +104,7 @@ Four consequences worth knowing before you pick a monster:
   * **The log tells you what you were born with.** One "You feel..." line
     per grant the body carries, a spirit's two random boons included:
     "You feel venomous." Tags the HUD already shows are not repeated.
+
 **Try `-am dragon`.** You start on floor 1 with Fireball in your spell bar
 and claws that hold no sword.
 
@@ -122,7 +123,7 @@ A **body** cannot be cancelled. It is the creature the run is about, and no
 wand in the dungeon is a wand of being something else: a lurk stays a lurk,
 keeps its shape, and keeps the rule about rings.
 
-A **species** can, apart from any part its row marks as an identity effect (the dog's five grants). A player wearing a bestiary row keeps the shape and the
+A **species** can, apart from any part its row marks as an identity effect (four of the dog's five grants). A player wearing a bestiary row keeps the shape and the
 dice -- those are not effects at all -- but the magic is only on loan: a
 cancelled dragon-bodied player loses fire immunity exactly as a real dragon
 would, and a cancelled orc-bodied one loses `ItemUser`, which is to say the
@@ -176,9 +177,9 @@ Environment variables
 Comma-separated content names, dropped on free tiles around the player the moment a floor is built. The content author's shortcut: it means you never have to play down to a deep floor to look at a deep monster.
 
     NIHILURK_SPAWN="dragon" cargo run -p nihilurk
-    NIHILURK_SPAWN="bow,arrow,ring of protection" cargo run -p nihilurk
-    NIHILURK_SPAWN="dart trap, long sword" cargo run -p nihilurk
-    NIHILURK_SPAWN="cursed -2 long sword,+3 ring mail,arrow x13" cargo run -p nihilurk
+    NIHILURK_SPAWN="short bow,arrow,ring of protection" cargo run -p nihilurk
+    NIHILURK_SPAWN="dart trap, sword" cargo run -p nihilurk
+    NIHILURK_SPAWN="cursed -2 sword,+3 ring mail,arrow x13" cargo run -p nihilurk
 
 Details:
 
@@ -190,10 +191,10 @@ Details:
     |----------|---------------------|--------|
     | `cursed` | `cursed ring mail`  | Adds the `Curse` tag: once worn or wielded it will not come off until a scroll of remove curse. |
     | `megacursed` | `megacursed ring mail` | Adds `Curse` and `MegaCurse`: nothing lifts it or destroys it. |
-    | `+N`/`-N`| `+3 long sword`     | Adds N to the item's flat bonus: a weapon's hit roll, armour's guard, or a launcher's throw (the arrows it looses). On a numeric ring (protection, strength, increase damage, sharpshooting, health) N is the ring's whole number, so `+3 ring of protection` is a +3 ring. Same code as the dungeon's own enchantment roll (`catalog::apply_bonus`). |
+    | `+N`/`-N`| `+3 sword`          | Adds N to the item's flat bonus: a weapon's hit roll, armour's guard, or a launcher's throw (the arrows it looses). On a numeric ring (protection, strength, increase damage, sharpshooting, health) N is the ring's whole number, so `+3 ring of protection` is a +3 ring. Same code as the dungeon's own enchantment roll (`catalog::apply_bonus`). |
     | `xN`     | `arrow x13`         | Sets the stack size, clamped to `1..=STACK_LIMIT`. `x0` gives 1, and anything over the limit gives the limit. |
 
-    A curse and a minus are independent: `-2 long sword` is not cursed, and `cursed +2 long sword` is. The quality is hidden until worn or identified, as for any gear.
+    A curse and a minus are independent: `-2 sword` is not cursed, and `cursed +2 sword` is. The quality is hidden until worn or identified, as for any gear.
   * A modifier the thing cannot use (a plus on a ring that is not a number, a stack on a dragon) is ignored, and the entry still counts as recognised.
   * A malformed modifier (`+x sword`) is not a modifier: it stays part of the name, so the entry is skipped like any unknown name.
   * A name the tables do not know is skipped **silently**. This is a debug knob, not a parser. Check your spelling against `-content`.

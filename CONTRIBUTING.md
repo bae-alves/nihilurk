@@ -103,28 +103,8 @@ load when you open the repo.
 
 Text is the one place with a convention. English strings in `strings/` that an
 LLM wrote are placeholders. The text is part of the game's feel, so write your
-own when you can. Every English string carries `// TODO: placeholder English;
-needs a human's pass.`, and the pre-commit hook tags the new ones for you.
-When you have read a string and stand behind it, delete its tag, reworded or not. Machine translation, LLM
-text included, is fine for starters and placeholders in any language. bae is
-the maintainer, not anyone's mom, and trusts contributors, and trusts their
-own eye too.
-
-The reasoning is bae's own opinion about LLMs in code. In short:
-
-- An LLM is built from text it took without asking. The damage of making the
-  weights is done and cannot be undone. Big tech cannot be stopped without a
-  revolution.
-- So bae uses code assistants, and points the output at free software: GPL
-  code, structured and documented so that humans can pick it up, play it and
-  mod it. In bae's words, that is praxis in a scenario of calamity.
-- The goal is tools for not needing LLMs. nihilurk is designed for LLM
-  non-use, and so is every game bae makes after it.
-- Code is not an asset. It is a liability, a debt to keep paying: to
-  paraphrase Dijkstra, a line written is a line spent. Assets are different.
-  The manifesto says bae will not stand for LLM-generated assets, not today
-  and not ever. Placeholders are not the final text, and what players end up
-  reading should be human work, localization above all.
-
-The aim is to bring a more practical perspective, rooted in material reality,
-to the AI stigma in independent game development.
+own when you can. A placeholder carries `// TODO: placeholder English; needs a
+human's pass.`, and the pre-commit hook tags each new English string for you.
+When you have read a string and stand behind it, delete its tag, reworded or not.
+Machine translation, LLM text included, is fine for starters and placeholders
+in any language. bae trusts contributors.

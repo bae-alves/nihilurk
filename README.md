@@ -58,9 +58,6 @@ Where things are
     strings/       every player-facing sentence, one file per language.
     engine/        the terminal front end: input, rendering, the loop.
 
-Two checks run outside `cargo test`:
-
-
 Once per clone, `git config core.hooksPath .githooks` turns on a pre-commit check: no Python, no comments in function bodies, and English placeholder tags -- see `.githooks/pre-commit`.
 
 

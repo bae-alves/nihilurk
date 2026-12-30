@@ -13,8 +13,8 @@ Checked 2026-10-20 against `models/`, `engine/` and `strings/`: none of these ex
 | brigandine | armour row | `tutorial/add-your-first-item.md`, `how-to/add-an-item.md`, `README.md` |
 | copper coin | coin row | `tutorial/add-your-first-item.md` |
 | electrum coin | coin row | `how-to/add-an-item.md` |
-| bone, `BONE` | treat row | `tutorial/add-your-first-item.md`, `how-to/add-an-item.md` |
-| bolt, `BOLT` | ammo row | `how-to/add-an-item.md` |
+| bone | treat row | `tutorial/add-your-first-item.md`, `how-to/add-an-item.md` |
+| bolt | ammo row | `how-to/add-an-item.md` |
 | ring of fire resistance | ring row | `tutorial/add-your-first-item.md`, `how-to/add-an-item.md` |
 | ring of poison resistance, `PoisonImmune` (id `poison_immune`) | ring row, effect | `how-to/add-an-effect.md` |
 | sling, sling stone, `FireStone` (id `fire_stone`) | launcher, ammo, effect | `tutorial/add-your-first-item.md`, `how-to/add-an-item.md`, `how-to/add-an-effect.md` |
@@ -24,11 +24,10 @@ Checked 2026-10-20 against `models/`, `engine/` and `strings/`: none of these ex
 | wand of sleep, `wands::sleep`, `wands::put_to_sleep` | wand | `tutorial/add-your-first-item.md` |
 | food, ration, `FoodDef`, `Food`, `FOODS` | item category | `how-to/add-an-item-category.md` |
 | pit trap | trap row | `how-to/add-a-trap.md` |
-| basilisk | monster row | `tutorial/add-your-first-monster.md`, `how-to/add-a-monster.md`, `how-to/add-an-effect.md`, `reference/cli-and-env.md`, `doc/nihilurk.6` |
-| Ice Bolt, `ice_bolt` | spell | `tutorial/add-your-first-spell.md`, `how-to/add-a-spell.md` |
+| basilisk | monster row | `tutorial/add-your-first-monster.md`, `how-to/add-a-monster.md`, `how-to/add-an-effect.md`, `reference/cli-and-env.md` |
+| Ice Bolt, `ice_bolt` | spell | `how-to/add-a-spell.md` |
 | ninja, `NINJA`, `wear_ninja`, `NINJA_GRANTS` | body | `tutorial/add-your-first-body.md` |
 | wraithkin, `WRAITHKIN`, `wear_wraithkin` | body | `how-to/add-a-body.md` |
-| Cower, `MovementType::Cower`, `COWARD`, `BOLT_WHEN_CLOSE` | tactic, rule set, rule | `tutorial/give-a-monster-a-mind.md` |
 | Skirmish, `SKIRMISHER`, `KEEP_DISTANCE` | tactic, rule set, rule | `how-to/add-a-rule.md`, `how-to/add-a-rule-set.md` |
 | `SightBonus` | modifier | `how-to/add-an-effect.md` |
 

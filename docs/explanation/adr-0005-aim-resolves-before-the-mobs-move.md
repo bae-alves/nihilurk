@@ -28,7 +28,7 @@ Decision
 **Order both before `ai`, and drop the edge after `trap_system`.**
 
   1. A shot that comes down on a trap sets the trap off through `detonate_at`, inside the throw's own resolution, so it never waits for the trap step.
-  2. The two orderings are pinned by `a_zap_lands_on_the_tile_the_player_aimed_at_not_the_one_the_target_left` and `a_throw_lands_where_the_floor_was_when_the_player_let_go` in `update.rs`.
+  2. `models/tests/it/meta/schedule.rs` pins both orderings, and `a_zap_lands_on_the_tile_the_player_aimed_at_not_the_one_the_target_left` in `update.rs` plays the zap.
   3. The schedule is built by `turn_schedule()` in `models/src/meta/schedule.rs` rather than inline in `main`, so those tests can run it.
 
 
@@ -37,7 +37,7 @@ Consequences
 
 Accepted costs:
 
-  * **A turn order with load-bearing edges.** Moving either system later breaks aiming, and only the two tests say so.
+  * **A turn order with load-bearing edges.** Moving either system later breaks aiming, and only those tests say so.
 
 Benefits realised:
 

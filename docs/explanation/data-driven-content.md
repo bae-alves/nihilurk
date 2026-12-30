@@ -35,9 +35,10 @@ The three moves
 
 ### 1. A row is the definition, and there is only one
 
-    MonsterDef::row("dragon", 'D', Color::Red, Chase, 13, 12, 2, 10, 2, 10)
+    MonsterDef::row("dragon", 'D', Color::Red, Chase, 13, 10, 0, 10, 0, 11)
         .grants(&[Grant::of::<FireImmune>(), Grant::of::<Flies>()])
-        .casts(2, &BREATHES_FIRE),
+        .casts(2, &BREATHES_FIRE)
+        .weight(2),
 
 That line is the entire dragon. Level population reads it, the scroll of create monster reads it, the wand of polymorph reads it, the save file reads it back by name on load. Nothing else in the codebase enumerates species -- so there is no second list to fall out of step, and the question "what is a dragon" has exactly one answer.
 
@@ -114,7 +115,7 @@ That buys:
 
 Two players on one seed diverge the moment their staircase counts do. The maps are fixed; the run is not.
 
-`models/tests/it/meta/determinism.rs` holds the contract to the fire -- layout is identical across reloads and however much of the shared stream a run burns; contents match between lockstep descents and *differ* on a repeat visit. If the layout half ever fails, floor generation has started reading something it should not.
+`models/tests/it/meta/determinism.rs` checks the contract -- layout is identical across reloads and however much of the shared stream a run burns; contents match between lockstep descents and *differ* on a repeat visit. If the layout half ever fails, floor generation has started reading something it should not.
 
 What follows from it
 --------------------
@@ -122,7 +123,7 @@ What follows from it
 **Tools come free.** Because content is data, anything that walks the tables works on all of it at once, forever:
 
     cargo run -p nihilurk -- -content      lists every name, live
-    NIHILURK_SPAWN="dragon,bow"              spawns any of them
+    NIHILURK_SPAWN="dragon,short bow"        spawns any of them
     spawn_named(world, name, pos)        one door for tests and scripts
     models/tests/it/meta/content.rs              tests the data as data
 
@@ -142,7 +143,7 @@ Honesty about the seams, because they are where people get stuck.
 
 **Potions, scrolls and wands still need a mechanic.** "Restore hit points" is not expressible as a component the engine already folds. A potion, scroll or wand row names its handler, a function in `models/src/items/potions.rs`, `scrolls.rs` or `wands.rs`, in a required field, so a row with no handler does not build, rather than compiling and shipping as a silent dud.
 
-That buys the missing-handler case, not the missing-*behaviour* case -- the compiler only proves something was named, not that what it does is finished. The potion of fruit juice is deliberate: a taste and a log line, nothing more. Water is the same, reached only when a wand of cancellation turns a carried potion into the potion of thirst quenching, a row at drop weight 0. The scroll of blank paper is the one scroll that does nothing, and -- like water -- no floor ever rolls it; it only ever happens when a wand of cancellation blanks a carried scroll. What the required field buys is that nobody can add a *new* such gap by accident -- a new row has to name what it does, whether that is real behaviour or an honest placeholder.
+That buys the missing-handler case, not the missing-*behaviour* case -- the compiler only proves something was named, not that what it does is finished. Water is deliberate: a log line, nothing more, reached only when a wand of cancellation turns a carried potion into the potion of thirst quenching, a row at drop weight 0. The scroll of blank paper is the one scroll that does nothing, and -- like water -- no floor ever rolls it; it only ever happens when a wand of cancellation blanks a carried scroll. What the required field buys is that nobody can add a *new* such gap by accident -- a new row has to name what it does, whether that is real behaviour or an honest placeholder.
 
 **And one ring did need a verb.** Most rings are a number or a marker; the ring of adornment is an *event* -- it fires once, when it goes on, and spends itself doing it. A `Grant` cannot say that, so it rides as an `OnWear` component the row attaches, and `models/src/items/rings.rs` holds the ring verbs (the adornment flourish, the regeneration tick, the teleportitis jump, the polymorphitis roll). That file is the honest cost of the design: it is where a ring's behaviour goes when the row cannot hold it. It still contains no `match` on which ring it is, and nothing outside it knows which ring is which.
 
@@ -161,11 +162,13 @@ The test that keeps this honest
 If you want one sentence that captures the design, it is the assertion in `models/tests/it/meta/content.rs`:
 
     for (category, name) in content_names() {
-        let entity = spawn_named(&mut w, name, at(5, 5)).unwrap();
-        assert_eq!(&w.get::<Name>(entity).unwrap().what, name);
+        assert!(
+            seen.insert(name),
+            "two rows are both called {name:?} ({category})"
+        );
     }
 
-Every piece of content in the game, enumerated, built, and checked, by code that names none of it.
+Every piece of content in the game, enumerated and checked, by code that names none of it.
 
 
 See also

@@ -30,7 +30,7 @@ Consequences
 
 Accepted costs:
 
-  * **A dead variant.** Nothing can remove it without breaking old saves.
+  * **A dead variant.** Removing it moves the variants after it, so it takes a new `SAVE_VERSION`, and old saves stop loading.
 
 Benefits realised:
 
@@ -43,7 +43,7 @@ When to revisit
 
 Reopen this decision if any of these becomes true:
 
-  * **The save is versioned.** The retired variant could then be migrated away.
+  * **Saves migrate between versions.** The retired variant could then be migrated away.
   * **A second state needs the same treatment.** Then the pattern wants a name of its own.
 
 

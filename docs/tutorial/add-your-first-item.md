@@ -50,29 +50,27 @@ Open it and search for `WEAPONS`. The top of it looks like this:
 
     #[rustfmt::skip]
     pub const WEAPONS: &[WeaponDef] = &[
-        WeaponDef::new("dagger",           Color::Grey,       4).missile(4).piercing(),
-        WeaponDef::new("spear",            Color::DarkGrey,   6).missile(8).piercing(),
-        WeaponDef::new("boomerang",        Color::DarkYellow, 5).returning(),
-        WeaponDef::new("moon blade",       Color::Cyan,       3).returning().hits(3),
-        WeaponDef::new("mace",             Color::DarkGrey,   6),
-        WeaponDef::new("long sword",       Color::White,      8),
-        WeaponDef::new("two-handed sword", Color::Cyan,       10),
+        WeaponDef::new("dagger",           Color::Grey,       4).missile(8).piercing(),
+        WeaponDef::new("boomerang",        Color::DarkYellow, 4).returning(),
+        WeaponDef::new("moon blade",       Color::Cyan,       2).returning().hits(3),
+        WeaponDef::new("mace",             Color::DarkGrey,   6).grants(&[Grant::of::<ShattersStone>()]),
+        WeaponDef::new("sword",            Color::White,      9),
         // ... more rows ...
     ];
 
 One weapon, one line. Read one:
 
-    WeaponDef::new("mace", Color::DarkGrey, 6)
-                     |          |           |
+    WeaponDef::new("sword", Color::White, 9)
+                     |          |         |
                   its name   its colour   its damage die
 
-The mace rolls `1d6` when you swing it. The long sword rolls `1d8`. That third number is the whole of what a weapon is worth in a fight.
+The sword rolls `1d9` when you swing it. The mace rolls `1d6`. That third number is the whole of what a weapon is worth in a fight.
 
 
 Step 2: add a row
 -----------------
 
-A quarterstaff should sit between the mace and the long sword: a bit better than a club, nowhere near a sword. Add this line after the mace:
+A quarterstaff should sit between the mace and the sword: a bit better than a club, nowhere near a sword. Add this line after the mace:
 
     WeaponDef::new("quarterstaff",     Color::DarkYellow, 7),
 
@@ -122,7 +120,7 @@ Looking at it is not the same as knowing it works. Run the table tests:
 
     cargo test --test it content::
 
-Several of those tests just read your new row. They checked that no two rows share a name, that every name spawns something, that what spawns keeps the name it was spawned by, and that every loot category still has rows to give. Your quarterstaff was included automatically, because those tests iterate the tables too.
+Several of those tests just read your new row. They checked that no two rows share a name and that every loot category still has rows to give. Your quarterstaff was included automatically, because those tests iterate the tables too.
 
 That is the pattern worth taking away: in this codebase, *the tables are data, so tests can check the data*. You did not have to write a test to get your row tested.
 
@@ -132,9 +130,9 @@ Step 6: change what it does
 
 A row is not only numbers. It is also behaviour, expressed by chaining. Look at the dagger again:
 
-    WeaponDef::new("dagger", Color::Grey, 4).missile(4).piercing(),
+    WeaponDef::new("dagger", Color::Grey, 4).missile(8).piercing(),
 
-`.missile(4)` says: this thing is built to be thrown, and rolls `1d4` when it lands. `.piercing()` says: a throw does not stop at the first body -- it runs the whole line you aimed down.
+`.missile(8)` says: this thing is built to be thrown, and rolls `1d8` when it lands. `.piercing()` says: a throw does not stop at the first body -- it runs the whole line you aimed down.
 
 Suppose your quarterstaff is really a javelin. Change your row to:
 
@@ -251,7 +249,7 @@ Most of a wand's handler is borrowed. Sleep is `conditions::snare(world, victim,
 
 ### The one thing to check afterwards
 
-Potions, scrolls, wands and rings are always shown by their true name -- there is no cosmetic appearance to keep in step with the table you just edited, and nothing to check. The duds -- the potion of thirst quenching, the scroll of blank paper and the wand of nothing -- sit in their tables with `.never_drops()`, and `cargo test --test it content::` fails if one of them ever gets a drop weight.
+Potions, scrolls, wands and rings are always shown by their true name -- there is no cosmetic appearance to keep in step with the table you just edited, and nothing to check. The duds -- the potion of thirst quenching, the scroll of blank paper and the wand of nothing -- sit in their tables with `.never_drops()`, and no test checks that they keep it.
 
     cargo test --test it content::
 

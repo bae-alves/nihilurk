@@ -133,7 +133,7 @@ Most effects are answers to a question something else asks. Some act by themselv
 * **`Moment::EachTurn(chance)`** -- while you carry it, something keeps happening: at this probability, on every turn the bearer acts. `action` runs on the bearer and reports whether it actually did anything; a ring of regeneration wins its coin flip every other turn, and most of those turns there is nothing wrong with the player to mend, so it returns `false` and stays silent.
 * **`Moment::OnHit { glancing, lethal }`** -- the attacker's magic doing something to what it just hit. `effect` is the marker on the **attacker**, `action` runs as `(attacker, target)`, and the two flags are the only gating there is: does a glancing scrape count (acid says yes, a charm that needs skin says no), and does the killing blow count (there is no point charming a corpse).
 
-Three rarer moments round out the enum: `OnDamaged` (the bearer was hurt and lived), `OnStruck` (a blow landed on the bearer, and the attacker is passed to `action` -- spikemail's `spike_prick`) and `OnTargeted` (the player turned their attention on the bearer, whether or not the blow that follows lands -- a gorgon's gaze). A *choice* -- a dragon breathing fire instead of biting -- is not a moment at all: it is a rule in the creature's rule set (`../explanation/agents.md`). Adding a moment nobody has yet is a `Moment` variant and one arm in whatever drives it; adding an ability at a moment that already exists is one row here.
+Three rarer moments round out the enum: `OnDamaged` (the bearer was hurt and lived), `OnStruck` (a blow landed on the bearer, and the attacker is passed to `action` -- the spike suit's `spike_prick`) and `OnTargeted` (the player turned their attention on the bearer, whether or not the blow that follows lands -- a gorgon's gaze). A *choice* -- a dragon breathing fire instead of biting -- is not a moment at all: it is a rule in the creature's rule set (`../explanation/agents.md`). Adding a moment nobody has yet is a `Moment` variant and one arm in whatever drives it; adding an ability at a moment that already exists is one row here.
 
 `flavour` is logged only when the bearer is the player *and* `action` returned `true`, so write it in the second person. `player_only` marks a row as the player's own trick -- a monster that steals or catches the weapon behind it still fights the plain way.
 
@@ -206,7 +206,7 @@ Verify
 ------
 
     cargo build
-    cargo test                   # save round-trips: tests/it/saveload.rs
+    cargo test                   # save round-trips: models/tests/it/meta/saveload.rs
     NIHILURK_SPAWN="<a thing that grants it>" cargo run -p nihilurk
 
 If your effect should survive a reload, the test worth copying is in `models/tests/it/items/wands.rs`: the one named `cancellation_strips_the_magic_but_leaves_the_creature` exercises the grant / probe / revoke path end to end.

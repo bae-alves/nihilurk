@@ -137,6 +137,5 @@ Quick sanity check
     cargo test                                # everything still works
     cargo test --test it content::                 # the tables specifically
     cargo test --test it determinism::             # seeds still mean what they meant
-    cargo test -p nihilurk --test workspace     # the root test run still covers everything
     cargo run -p nihilurk -- -content           # what the game knows
     NIHILURK_SPAWN="dragon" cargo run -p nihilurk   # put one in front of me

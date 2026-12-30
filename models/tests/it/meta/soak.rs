@@ -138,7 +138,7 @@ fn step_or_fight(w: &mut World, player: Entity) -> bool {
 /// What the bot got done across a run, so the soak can prove it exercised
 /// more than walking.
 #[derive(Default)]
-struct Tally {
+pub(super) struct Tally {
     uses: u32,
     throws: u32,
     casts: u32,
@@ -256,7 +256,7 @@ fn player_pos(w: &mut World) -> Position {
 
 /// The bot's turn: maybe an item verb, else the stairs when it is time to go
 /// down, else a step or a blow. `false` when it has nothing left to do.
-fn bot_turn(
+pub(super) fn bot_turn(
     w: &mut World,
     player: Entity,
     rng: &mut ChaCha12Rng,

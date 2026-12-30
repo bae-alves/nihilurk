@@ -102,7 +102,7 @@ Dial 3: which row within a category
 
     TrapDef { name: ..., weight: 3, min_depth: 9, ... },
 
-**Items** mostly pick evenly within a category, on purpose, and the design likes it that way. Two tables weigh their rows: `SCROLLS` (`.common()` doubles a row) and `COINS` (a `weight` per row). The hook is on every category -- `ItemDef::weight()` and `ItemDef::min_depth()` are trait methods with defaults of `DEFAULT_SPAWN_WEIGHT` and `1`, and the picker already honours them. To give another category per-row rarity, add a `weight: u32` field to its `Def` struct and return it:
+**Items** mostly pick evenly within a category, on purpose, and the design likes it that way. Two tables weigh their rows: `SCROLLS` (`.common()` doubles a row, `.rare()` halves it) and `COINS` (a `weight` per row). The hook is on every category -- `ItemDef::weight()` and `ItemDef::min_depth()` are trait methods with defaults of `DEFAULT_SPAWN_WEIGHT` and `1`, and the picker already honours them. To give another category per-row rarity, add a `weight: u32` field to its `Def` struct and return it:
 
     impl ItemDef for ArmorDef {
         fn name(&self) -> &'static str { self.name }
@@ -121,7 +121,7 @@ Dial 4: is it allowed here at all
 Monsters use it as the last column of the row:
 
     //              name         glyph  colour     move   hp pow pb  ar ab  dep
-    MonsterDef::row("dragon",    'D',   Color::Red, Chase, 13, 12, 2, 10, 2, 10),
+    MonsterDef::row("dragon",    'D',   Color::Red, Chase, 13, 10, 0, 10, 0, 11).weight(2),
 
 Most of the bestiary starts at one of a few depths, and the rows at each depth are the band a newcomer there has to fit; any depth from 1 to `FINAL_DEPTH` works.
 
@@ -160,7 +160,6 @@ Appendix: quick check
 5. Gate: raise `min_depth`; it is a hard gate, and nothing makes a row stop appearing deeper.
 6. Run `cargo test --test it content::`, then `cargo test`.
 7. Count what a draw gives you with a throwaway loop over `roll_item` or `MonsterDef::pick`.
-8. Fix the docs: if you changed a `DROPS` weight, update the listing in this page.
 
 
 See also

@@ -31,8 +31,8 @@ A test earns its place if it pins something a player could be cheated by: damage
 
 Two things keep tests, because they are not about feel:
 
-  1. **The `--MORE--` gate.** `log_panel` holds the prompt back until the effect layer is empty, because `play_particles` reads any keypress as "skip". A trick shot's blast is queued behind the missile's flight, so the key would eat the explosion and leave the flight looking fine. The player is cheated of the shot they lined up, and the frame it happens in looks correct, which is the one case playing does not catch. Two tests in `view.rs` pin it, on a fixture of two resources.
-  2. **`models/tests/it/meta/determinism.rs`.** It proves cosmetic randomness comes off `FxRng` and never perturbs `GameRng`.
+  1. **The `--MORE--` gate.** `log_panel` holds the prompt back until the effect layer is empty, because `play_particles` reads any keypress as "skip". A trick shot's blast is queued behind the missile's flight, so the key would eat the explosion and leave the flight looking fine. The player is cheated of the shot they lined up, and the frame it happens in looks correct, which is the one case playing does not catch. `a_backlog_holds_its_prompt_until_the_animation_is_over` in `view.rs` pins it.
+  2. **`models/tests/it/meta/determinism.rs`.** It plays one seed with blood on and with blood off, on two cosmetic streams, and proves that neither moves `GameRng` or the floor. It also checks that fireworks and score colours leave `GameRng` alone.
 
 
 Consequences

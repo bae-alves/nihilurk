@@ -38,7 +38,7 @@ Row-only categories
 
 ### Weapon
 
-    WeaponDef::new("mace", Color::DarkGrey, 6),
+    WeaponDef::new("sword", Color::White, 9),
 
 `new(name, colour, power_die)`. The die is what the weapon is worth in a swing: damage rolls `1d[power_die]`. Draws as `)`, worn in the hand slot.
 
@@ -48,11 +48,11 @@ Chain `.missile(die)` if it is built to be thrown -- it then rolls that die on i
 
 Chain `.returning()` if the throw should strike the first creature and fly home: into the pack, and back into the hand if the weapon was wielded. Leave off `.missile()` -- a projectile is spent on what it hits.
 
-    WeaponDef::new("boomerang", Color::DarkYellow, 5).returning(),
+    WeaponDef::new("boomerang", Color::DarkYellow, 4).returning(),
 
 Chain `.hits(n)` after `.returning()` and one throw strikes `n` creatures in all, each for full damage: the first in its way, then the nearest other enemy -- one the player can see, or for a monster thrower, any in throwing range with a clear line. The moon blade's row reads `.hits(3)`: hit, hit, hit, home.
 
-    WeaponDef::new("moon blade", Color::Cyan, 3).returning().hits(3),
+    WeaponDef::new("moon blade", Color::Cyan, 2).returning().hits(3),
 
 Any weapon can be thrown. `.missile()` is the difference between a purpose-built missile and a hurled lump of metal.
 
@@ -63,7 +63,7 @@ Chain `.grants(&[Grant::of::<SomeMarker>()])` for a trick the weapon lends its w
 Chain `.on_wear(OnWear(some_fn))` for a one-shot fired the instant it's wielded -- the staff's "You're a wizard now!" -- the same mechanism a ring of adornment's flourish uses. `.on_doff(OnDoff(some_fn))` is its mirror, fired when the weapon is deliberately put away again ("You're no longer that magical."), and it is worth adding only when what the weapon lends is invisible on the HUD: the player has no other way to notice it leaving. It fires from `equipment::toggle_equipped` alone, never from `force_unequip`, so dropping it, being disarmed of it and dying with it say nothing.
 
     WeaponDef::new("bardiche", Color::Grey, 7).reach(2).reach_piercing(),
-    WeaponDef::new("garrote", Color::DarkGrey, 0).grants(&[Grant::of::<VorpalOnCondition>()]),
+    WeaponDef::new("garrote", Color::DarkGrey, 1).grants(&[Grant::of::<VorpalOnCondition>()]),
 
 ### Armour
 
@@ -71,7 +71,7 @@ Chain `.on_wear(OnWear(some_fn))` for a one-shot fired the instant it's wielded 
 
 `armor_die` is what wearing it adds to the defence roll: `1d[armor_die]`. Draws as `]`, worn on the body. `cargo run -p nihilurk -- -content` lists the suits already there; their rows give the range a new one should sit in.
 
-`grants` lends marker effects while it is worn, the same as a weapon's `.grants()`. Spikemail's `&[Grant::of::<Spiked>()]` is read by an `ABILITIES` row at `Moment::OnStruck`, the moment a blow lands on the bearer.
+`grants` lends marker effects while it is worn, the same as a weapon's `.grants()`. The spike suit's `&[Grant::of::<Spiked>()]` is read by an `ABILITIES` row at `Moment::OnStruck`, the moment a blow lands on the bearer.
 
 ### Coin
 
@@ -185,7 +185,7 @@ Verify, whichever you added
     NIHILURK_SPAWN="<your name>" cargo run -p nihilurk
     cargo test --test it content::
 
-The tests check that names are unique, that every row can be built by name, that what spawns keeps its name, and that every drop category can still produce something.
+The tests check that names are unique and that every drop category can still produce something.
 
 Then run the whole suite. `content::` only reads the tables, and a new row changes what a seeded floor holds:
 

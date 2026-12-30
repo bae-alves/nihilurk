@@ -30,7 +30,7 @@ Gear and ammunition take dressing: `cursed` (or `megacursed`), `+N`/`-N` and `xN
 
 To press keys in the game it starts and read the screen back as text, with no terminal of your own, use `play-through-a-pty.md`.
 
-    NIHILURK_SPAWN="cursed -2 long sword,+3 ring mail,arrow x13" cargo run -p nihilurk
+    NIHILURK_SPAWN="cursed -2 sword,+3 ring mail,arrow x13" cargo run -p nihilurk
 
 Names are comma-separated and trimmed; a name the tables do not know is skipped **silently**, so check it against `-content` rather than trusting an empty floor. Full rules: `../reference/cli-and-env.md`.
 
@@ -46,7 +46,6 @@ Recipe 2: one specific thing in a test
        let mut w = World::new();
        let dragon = spawn_named(&mut w, "dragon", Position { x: 5, y: 5 }).unwrap();
 
-   That is what `models/tests/it/meta/content.rs` does for every row.
    Use it whenever the thing itself is the subject -- its components, its
    name, its glyph.
 
@@ -71,7 +70,7 @@ Recipe 2: one specific thing in a test
 
        // on the floor -- it already is, from the Position you passed
        let pos = Position { x: 5, y: 5 };
-       let sword = spawn_named(&mut w, "long sword", pos).unwrap();
+       let sword = spawn_named(&mut w, "sword", pos).unwrap();
 
        // in the pack -- strips Position, merges ammo, respects PACK_CAPACITY
        stow(&mut w, player, sword);
@@ -128,7 +127,7 @@ The scroll of create monster (`models/src/items/scrolls.rs`, `create_monster`) i
 
        let pos = Position { x, y };
        spawn_monster(world, &BESTIARY[idx], pos);        // monsters
-       spawn_named(world, "long sword", pos);            // items, by name
+       spawn_named(world, "sword", pos);            // items, by name
        world.spawn(TrapBundle::from_def(                 // a trap is a bundle,
            TRAPS[BEAR_TRAP],                             //   not an entity;
                                                          //   BEAR_TRAP: an index_of! const
@@ -142,7 +141,7 @@ The scroll of create monster (`models/src/items/scrolls.rs`, `create_monster`) i
    `ChaCha12Rng` of its own -- floor generation hands it a `content_rng`.
    From a live system, name the trap you mean.
 
-4. **Say so in the log.** Use `item_label(world, entity)` (`helpers`, models-internal again) for the name the player is allowed to know -- an unidentified suit of armour is "leather armor", not "+2 leather armor" -- and `article_for(&name)` for the "a"/"an" in front of it.
+4. **Say so in the log.** Use `item_label(world, entity)` (`helpers`, models-internal again) for the name the player is allowed to know -- an unidentified suit of armour is "ring mail", not "+2 ring mail" -- and `article_for(&name)` for the "a"/"an" in front of it.
 
 
 Recipe 4: loot the way the dungeon rolls it
@@ -158,7 +157,7 @@ The `rng` is the caller's, not `GameRng`: floor generation passes its own `conte
 
 To roll one piece of quality onto something you spawned by name:
 
-    let sword = spawn_named(world, "long sword", pos).unwrap();
+    let sword = spawn_named(world, "sword", pos).unwrap();
     enchant_equipment(world, &mut rng, sword);    // a plus, or a curse, as a drop rolls
 
 
@@ -194,13 +193,13 @@ When it does not work
 
 **Two things landed on the same tile.** Only `spawn_list` and `spawn_requested` track occupancy, via the `&mut HashSet<(u16, u16)>` you pass in. Spawning in a loop yourself means keeping that set yourself.
 
-**A seeded test started failing after you added content.** Floor layout is a pure function of `(seed, depth)` and cannot move -- but the *contents* are drawn from a weighted table, so adding a row changes which rows a given roll lands on. Assert on what you spawned by name, not on what a seed happened to produce. `models/tests/it/meta/determinism.rs` holds the line that matters.
+**A seeded test started failing after you added content.** Floor layout is a pure function of `(seed, depth)` and cannot move -- but the *contents* are drawn from a weighted table, so adding a row changes which rows a given roll lands on. Assert on what you spawned by name, not on what a seed happened to produce. `models/tests/it/meta/determinism.rs` checks the layout half.
 
 
 Check yourself
 --------------
 
-    cargo test --test it content::        # every name still spawns and keeps its name
+    cargo test --test it content::        # names are unique and rows can be drawn
     cargo test --test it determinism::    # seeds still mean what they meant
     cargo run -p nihilurk -- -content  # what the game knows, live from the tables
 

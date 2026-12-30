@@ -61,7 +61,7 @@ What wastes a run
 * **`--MORE--` eats keys.** Send a Space after anything that logs several messages, and wait (`@2` to `@4`) after anything animated. The log paints letter by letter, so an early screen shows half a sentence. Read the effect off HP, the badge row, the pack, the map and `%`, and use the log as a hint.
 * **`o` explores and picks things up, and any key pressed during it stops it.** Put `@2` after it. It refuses while a hostile is in view.
 * **You cannot pass a turn.** To give monsters time, walk away from them.
-* **The first step can kill.** A dragon one-shots nihil, and a lurk starts with fewer HP still (`lurk::START_HP` against `player::START_HP`). An orc takes most of nihil's. To test an effect on a monster, spawn an aquator: awake, hostile, 9 HP, weak hits. Use a troll or a quagga when the test needs more. A yeti is immune to cold, and a red demon and a gnome are peaceful, so a spell that needs a hostile target ignores them.
+* **The first step can kill.** A dragon can kill nihil in two hits, and a lurk starts with fewer HP still (`lurk::START_HP` against `player::START_HP`). To test an effect on a monster, spawn an aquator: awake, hostile, 11 HP, weak hits. Use a troll or a quagga when the test needs more. A yeti is immune to cold, and a red demon and a gnome are peaceful, so a spell that needs a hostile target ignores them.
 * **Aiming:** `z`, the wand's letter, direction keys to move the cursor, `'\r'` to fire, `x` to cancel.
 
 

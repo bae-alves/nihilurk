@@ -169,7 +169,7 @@ Step 4: borrow the rattlesnake's poison
 `Venomous` is not a body's effect at all — it's the rattlesnake's, over in
 `monsters.rs`:
 
-    MonsterDef::row("rattlesnake", 'R', Color::DarkGreen, Chase, 6, 6, 0, 8, 0, 5)
+    MonsterDef::row("rattlesnake", 'R', Color::DarkGreen, Chase, 8, 6, 0, 8, 0, 1)
         .grants(&[Grant::of::<Venomous>()]),
 
 Nothing stops the same marker riding on a player instead of a bestiary row —
@@ -230,7 +230,7 @@ last part — it puts the item on without narrating it, which is exactly
 what you want for something the player is *born* wearing rather than
 something they just picked up and pulled on. Import it beside `Slot` in the `use crate::equipment::` line, and bring `ItemDef` in from `crate::catalog` for `.spawn`.
 
-    const LEATHER_ARMOR: usize = index_of!(crate::catalog::ARMORS, "leather armor");
+    const RING_MAIL: usize = index_of!(crate::catalog::ARMORS, "ring mail");
     const RING_OF_PROTECTION: usize = index_of!(crate::catalog::RINGS, "ring of protection");
     const DAGGER: usize = index_of!(crate::catalog::WEAPONS, "dagger");
 
@@ -239,7 +239,7 @@ something they just picked up and pulled on. Import it beside `Slot` in the `use
         world.entity_mut(item).remove::<Position>();
     };
 
-    let armor = crate::catalog::ARMORS[LEATHER_ARMOR].spawn(world, origin);
+    let armor = crate::catalog::ARMORS[RING_MAIL].spawn(world, origin);
     strip(world, armor);
     let ring = crate::catalog::RINGS[RING_OF_PROTECTION].spawn(world, origin);
     strip(world, ring);
@@ -261,7 +261,7 @@ something they just picked up and pulled on. Import it beside `Slot` in the `use
     equip_silently(world, player, daggers[0]);
 
 Five daggers: one wielded, four spare in the pack — a dagger is also
-`.missile(4)`, built to be thrown, so the spares are a ninja's ammunition as
+`.missile(8)`, built to be thrown, so the spares are a ninja's ammunition as
 much as a backup blade. `equip_silently` refuses quietly if a slot is
 already full or the item has nowhere to go (`Equipped` names its own slot),
 so the order above — armour, then ring, then the first dagger — is safe to
@@ -283,7 +283,7 @@ Step 7: meet it
     cargo build
     cargo run -p nihilurk -- -b ninja
 
-You wake up quick, quiet, venomous, holding a dagger, wearing leather and a
+You wake up quick, quiet, venomous, holding a dagger, wearing ring mail and a
 ring of protection, with four spare daggers and Sting in your spell bar.
 Open the pack (`i`) and look — the armour and ring show as worn, the same
 as nihil's ever do.

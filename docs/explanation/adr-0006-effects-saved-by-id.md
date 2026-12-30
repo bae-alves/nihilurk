@@ -44,7 +44,7 @@ When to revisit
 
 Reopen this decision if any of these becomes true:
 
-  * **The save is versioned.** A migration step could carry renames, and the never-rename rule could relax.
+  * **Saves migrate between versions.** Today a save from another version is refused. A migration step could carry renames, and the never-rename rule could relax.
   * **Ids become a maintenance burden.** If keeping them stable costs more than losing a property, the policy of dropping unknown ids is the thing to revisit.
 
 

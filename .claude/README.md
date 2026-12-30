@@ -32,14 +32,14 @@ Why it works for this codebase:
 
 - The repo checks itself. `cargo test` runs the whole suite. That makes "read `docs/` first" safe, and "failing test first" has somewhere to land.
 - The pre-commit hook also refuses a comment inside a function body in `engine` and `models` (`.githooks/no_body_comments.lua`). `CLAUDE.md` states the rule in one line, so Claude writes the note above the function, or above a closure, and does not need the hook to tell it.
-- Rules the compiler cannot state live in tests, not prose (`models/tests/effects.rs`). `CLAUDE.md` says "Enforcement=hooks/permissions; docs=guidance", and `settings.json` follows it: it denies `Task` and `Agent`, and runs `rustfmt --edition 2024` after every edit to a `.rs` file (`hooks/rustfmt.lua`). Scripts here are bash or Lua.
-- The cost of denying `Agent`: Claude explores in one context, so a wide audit takes more sequential reads.
+- Rules the compiler cannot state live in tests, not prose (`models/tests/effects.rs`). `CLAUDE.md` says "Enforcement=hooks/permissions; docs=guidance", and `settings.json` follows it: it denies `Task(Explore)`, and runs `rustfmt --edition 2024` after every edit to a `.rs` file (`hooks/rustfmt.lua`). Scripts here are bash or Lua.
+- The cost of denying the Explore agent: Claude explores in one context, so a wide audit takes more sequential reads.
 
-Four things name this repo or its maintainer: the `/docs` pointer, the content-table rule, the contributing paragraph, and bae's name. The rest says nothing about nihilurk. bae generalized the file for other Rust codebases, and it worked there too. Those codebases belong to bae's upcoming secret project.
+A few things name this repo or its maintainer: the `/docs` pointer, the `engine/models` comment rule, the Dwarven Council line, and bae's name. The rest says nothing about nihilurk. bae generalized the file for other Rust codebases, and it worked there too. Those codebases belong to bae's upcoming secret project.
 
 ## The journal
 
-`journal.local.md` records what was verified and what was not, with the reason for each decision. `CLAUDE.md` tells Claude to search it before complex tasks and to log bugs it finds outside its task. It is long, and bae prunes it by hand now and then. Even pruned, it is a lot of context for Claude to read, and it describes one person's sessions. So it stays out of git, and each contributor's Claude keeps a journal of its own. Git ignores that one too. Earlier versions are in the git history.
+`journal.local.md` records what was verified and what was not, with the reason for each decision. `CLAUDE.md` tells Claude to log there the bugs it finds outside its task. It is long, and bae prunes it by hand now and then. Even pruned, it is a lot of context for Claude to read, and it describes one person's sessions. So it stays out of git, and each contributor's Claude keeps a journal of its own. Git ignores that one too. Earlier versions are in the git history.
 
 ## Commands and skills
 

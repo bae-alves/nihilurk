@@ -44,11 +44,11 @@ A run played to win takes no `NIHILURK_SPAWN` and no `NIHILURK_LEVEL`. A spawn l
 
 Gear takes dressing, in this order: `[cursed] [+N|-N] name [xN]`.
 
-    NIHILURK_SPAWN="cursed -2 long sword,+3 ring mail,arrow x13,+3 ring of protection"
+    NIHILURK_SPAWN="cursed -2 sword,+3 ring mail,arrow x13,+3 ring of protection"
 
 `cursed` blocks removal until remove curse, `+N` is the item's bonus (the whole number on a numeric ring), `xN` is the stack size. Quality stays hidden until worn or identified. Dressing is ignored on things that cannot use it.
 
-Spawn order is placement order, nearest first, so list the thing under test first when space is tight. Spawn several of a kind (`"aquator,aquator"`) for crowd behaviour. Use `NIHILURK_LEVEL=island` and friends to start on a special level without hunting for a seed. `-am dragon` plays a monster: the pack starts empty and innate spells cost 0 Ma.
+Spawn order is placement order, nearest first, so list the thing under test first when space is tight. Spawn several of a kind (`"aquator,aquator"`) for crowd behaviour. Use `NIHILURK_LEVEL=island` and friends to start on a special level without hunting for a seed. `-am dragon` plays a monster: the pack starts empty and innate spells cost your own Ma.
 
 **Loop:** start, read the screen, act, read, act. For a control, start a second run with the same seed and spawn but without the change (or without the step under test), and send the same keys. Keep the key list in a shell variable so the control is exact.
 
@@ -59,7 +59,7 @@ Spawn order is placement order, nearest first, so list the thing under test firs
 - **Menu letters are pack letters.** Nihil starts with `a`-`e`, so the first spawned item is `f`. A lurk (`-b lurk`) starts empty, so it is `a`. Open `i` to be sure.
 - **Aiming:** `z`, the wand's letter, direction keys to move the cursor, `'\r'` to fire, `x` to cancel.
 - **You cannot pass a turn.** To let monsters act, walk away from them.
-- **The first step can kill.** A dragon one-shots nihil, an orc takes most of 12 HP, and a lurk has 6. To test an effect on a monster, spawn an **aquator**: awake, hostile, 9 HP, weak hits. Use a troll or quagga only when the test needs more. A yeti and an ice monster are immune to cold, a red demon is peaceful until the spirits turn, and a gnome is a peaceful spirit, so a spell that needs a hostile target skips them.
+- **The first step can kill.** A dragon can kill nihil in two hits, and a lurk starts with 7 HP to nihil's 12. To test an effect on a monster, spawn an **aquator**: awake, hostile, 11 HP, weak hits. Use a troll or quagga only when the test needs more. A yeti is immune to cold, a red demon is peaceful until the spirits turn, and a gnome is a peaceful spirit, so a spell that needs a hostile target skips them.
 - **Kill the run when done** with `kill "$(cat "$d/pid")"`. A forgotten run dies on its own after `NIHILURK_IDLE` seconds without a call (default 1800, `0` never; set it on `start`), and then answers `over`.
 - **Calls take turns.** Two `act.sh` calls on one run never interleave: the second waits for the first to finish. A call that goes quiet is hung up on after `NIHILURK_IDLE` seconds, so it cannot hold the run forever.
 

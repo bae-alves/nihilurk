@@ -27,7 +27,7 @@ That is the melee formula. Damage comes in three kinds, and armour answers each 
 
 Missiles go around the armour die because a point already in flight does not care what you are wearing, but an enchantment still turns it. Magic goes around everything. There are no exceptions: an arrow or dart trap fires a missile, so it takes the plus; every other damage source -- a spell, a wand, a blast, a trick shot's burst -- is magic and takes nothing.
 
-Everything a creature wears or holds folds into those four numbers before they are rolled, and combat never learns what supplied them. A long sword, a suit of plate mail and a ring of protection all arrive as the same kind of modifier.
+Everything a creature wears or holds folds into those four numbers before they are rolled, and combat never learns what supplied them. A sword, a suit of plate armor and a ring of protection all arrive as the same kind of modifier.
 
 
 Micro-HP: the pool is not the defence
@@ -35,7 +35,7 @@ Micro-HP: the pool is not the defence
 
 The instinct when making something dangerous is to give it more hit points. In nihilurk that makes it *slower*, not scarier, and the difference matters.
 
-A creature's survival comes from winning the armour roll, not from absorbing many losses. A troll with `armor: 6, armor_bonus: 1` shrugs off most of what a dagger can produce; it does not need thirty hit points to feel dangerous, and if it had them the fight would just take longer while being no more frightening. The whole bestiary lives between 3 and 13 hit points on purpose.
+A creature's survival comes from winning the armour roll, not from absorbing many losses. A troll with `armor: 6, armor_bonus: 1` shrugs off most of what a dagger can produce; it does not need thirty hit points to feel dangerous, and if it had them the fight would just take longer while being no more frightening. The whole bestiary lives between 5 and 15 hit points on purpose.
 
 The practical rule: **raise `armor` and `armor_bonus` to make a thing hard to kill; raise `power` and `power_bonus` to make it frightening to stand next to; raise `hp` only to buy a creature one more exchange.**
 

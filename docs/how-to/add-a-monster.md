@@ -128,10 +128,11 @@ Chains combine in any order:
 > 256-colour index -- draws correctly and reloads as White. The palette is
 > the sixteen colours in `models/src/meta/color.rs`.
 
-> **Renaming a row breaks old saves.** A saved monster stores its row's id
-> (the `name`) and looks its species back up on load. Rename `"basilisk"` and every
-> basilisk in an existing save comes back without its innate magic. Adding
-> and removing rows is safe; renaming is not.
+> **Renaming or removing a row breaks old saves.** A saved monster stores its row's id
+> (the `name`) and looks its species back up on load. Rename or remove `"basilisk"`
+> and every basilisk in an existing save comes back without its innate
+> magic, and a run played as one (`-am basilisk`) does not load. Adding rows
+> is safe.
 
 
 Checks that will catch you

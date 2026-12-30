@@ -52,7 +52,7 @@ Every creature in the game lives in one file:
 Open it and search for `BESTIARY`. One line per species. Read the emu:
 
     //              name       glyph  colour            move   hp  pow  pb  ar  ab  dep
-    MonsterDef::row("emu", 'E', Color::DarkGreen, Chase, 6, 4, 0, 4, 1, 1),
+    MonsterDef::row("emu", 'E', Color::DarkGreen, Chase, 8, 4, 1, 4, 1, 1),
 
 Ten arguments, and the header comment at the top of the table names them in order. The four that decide how a fight goes are the middle ones:
 
@@ -64,7 +64,7 @@ Ten arguments, and the header comment at the top of the table names them in orde
 
 There is no to-hit roll. A blow is the attacker's roll minus the defender's, and what is left comes off somebody's hit points; a monster's blow that comes to nothing is logged as a miss. That is the whole of combat; see `../explanation/combat-and-balance.md` when you want to know why the numbers are small.
 
-The last column, `dep`, is the shallowest floor the creature appears on. The emu starts at 1. The dragon starts at 10.
+The last column, `dep`, is the shallowest floor the creature appears on. The emu starts at 1. The dragon starts at 11.
 
 
 Step 2: add a row
@@ -130,7 +130,7 @@ Looking at it is not the same as knowing it works:
 
     cargo test --test it content::
 
-Several of those tests just read your new row. They checked that no two species share a name, that every name spawns something, that what spawns keeps the name it was spawned by, and -- the one that matters most for a monster -- that nothing ever turns up above its `min_depth`.
+Several of those tests just read your new row. They checked that no two species share a name, that the draw can reach every row, and -- the one that matters most for a monster -- that nothing ever turns up above its `min_depth`.
 
 Then run the one that protects everybody else's saved seeds:
 
@@ -174,7 +174,7 @@ It will not wait for you. Each step costs a turn, and its two Thunderbolts paral
 
 The best row to read next is the dog. Find it in `models/src/creatures/monsters.rs`:
 
-    MonsterDef::row("dog", 'd', Color::DarkYellow, Chase, 8, 6, 0, 7, 0, 3)
+    MonsterDef::row("dog", 'd', Color::DarkYellow, Chase, 10, 6, 0, 7, 0, 3)
         .grants(DOG_GRANTS)
         .weight(4),
 
