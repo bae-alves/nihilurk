@@ -144,3 +144,60 @@ fn emit(f: u32, v: u16, p: &[u16]) {
         .unwrap_or_else(|e| e.into_inner())
         .write_all(line.as_bytes());
 }
+
+/// Both sides of a comparison, held to one type.
+pub struct Pair<'a, T>(pub &'a T, pub &'a T);
+pub trait Int {
+    fn wide(&self) -> i128;
+}
+macro_rules! ints {($($t:ty)*) => {$(impl Int for $t {
+    fn wide(&self) -> i128 {
+        *self as i128
+    }
+})*}}
+ints!(i8 i16 i32 i64 i128 isize u8 u16 u32 u64 usize);
+impl<T: Int> Int for &T {
+    fn wide(&self) -> i128 {
+        (**self).wide()
+    }
+}
+/// Picked for integers, because it needs one reference fewer than [`ViaAny`].
+pub trait ViaInt {
+    fn see(&self, id: u32);
+}
+impl<T: Int> ViaInt for Pair<'_, T> {
+    fn see(&self, id: u32) {
+        let gap = self.0.wide() - self.1.wide();
+        point(id, if gap.abs() <= 1 { gap as i32 } else { 2 });
+    }
+}
+pub trait ViaAny {
+    fn see(&self, id: u32);
+}
+impl<T> ViaAny for &Pair<'_, T> {
+    fn see(&self, id: u32) {
+        point(id, 9);
+    }
+}
+#[macro_export]
+macro_rules! bound {
+    ($id:expr, $l:expr, $r:expr) => {{
+        #[allow(unused_imports)]
+        use $crate::{ViaAny, ViaInt};
+        (&$crate::Pair($l, $r)).see($id)
+    }};
+}
+/// Writes down that comparison `id` was seen `gap` apart: -1, 0 or +1, 2 for farther, 9 for no integer.
+fn point(id: u32, gap: i32) {
+    static SEEN: Mutex<Option<HashSet<(u32, i32)>>> = Mutex::new(None);
+    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+    if !seen.get_or_insert_with(HashSet::new).insert((id, gap)) {
+        return;
+    }
+    if let Some(o) = out() {
+        let _ = o
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .write_all(format!("B\t{id}\t{gap}\n").as_bytes());
+    }
+}

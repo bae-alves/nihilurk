@@ -267,3 +267,25 @@ fn a_broken_cube_throws_its_bones_straight_out_on_every_side() {
     }
     assert_eq!(headings.len(), 8, "{headings:?}");
 }
+
+/// A kick kills exactly when it leaves no hit points.
+#[test]
+fn a_kicked_cube_kills_at_zero_and_not_before() {
+    let kick = |seed: u64, health: i32| {
+        let mut w = arena(seed);
+        let you = hero(&mut w, YOU);
+        let foe_at = at(25, 10);
+        let foe = creature(&mut w, foe_at);
+        w.get_mut::<Fighter>(foe).unwrap().hp = health;
+        let ice = cube(&mut w, at(21, 10));
+        sees(&mut w, &[foe_at]);
+        assert!(kick_ice_cube(&mut w, you, ice));
+        w.get::<Fighter>(foe).map(|f| f.hp)
+    };
+    for seed in 0..8 {
+        let bite = 100 - kick(seed, 100).unwrap();
+        assert_eq!(kick(seed, bite - 1), None);
+        assert_eq!(kick(seed, bite), None);
+        assert_eq!(kick(seed, bite + 1), Some(1));
+    }
+}

@@ -1,0 +1,24 @@
+# Boundary points no run can take, each with the reason after `--`. `du.sh bounds -v` prints every comparison as written here.
+#   fn =hash | comparison | points | NAME=value,... -- reason
+# A point is left side minus right side. If the function's text or a listed constant's value changes, the rule is
+# ignored and reported: retuning can open a point up. After reviewing a rule, run `du.sh pin-bounds`.
+in_bounds =80748cbc2294e53e | (xasu16) < MAP_WIDTH | +1 | MAP_WIDTH=80 -- callers ask about tiles one step off a tile on the map
+in_bounds =80748cbc2294e53e | (yasu16) < MAP_HEIGHT | +1 | MAP_HEIGHT=22 -- the same
+visibility_system =976a41b39fdd665d | x < MAP_WIDTH | +0 +1 | MAP_WIDTH=80 -- a view holds only tiles in_bounds let in
+visibility_system =976a41b39fdd665d | y < MAP_HEIGHT | +0 +1 | MAP_HEIGHT=22 -- the same
+explode_waves =55f15a6bb1a28df1 | b min WAVES-1 | +1 | WAVES=26 -- no tile is farther than the farthest one, so b never passes WAVES-1
+spiral_waves =68979ea4e7813a2e | order.len() < MAP_TILE_COUNT | -1 +1 | MAP_WIDTH=80,MAP_HEIGHT=22 -- a tile is taken once; from none of the 1760 starts does a pair of legs end one tile short
+spiral_waves =68979ea4e7813a2e | seg < seg_cap | -1 +0 +1 | MAP_WIDTH=80,MAP_HEIGHT=22 -- the map is full long before; the cap only stops a runaway loop
+fight_step =7df8a429a89ae665 | x < MAP_WIDTH | +0 +1 | MAP_WIDTH=80 -- first_step asks only about tiles on the map
+fight_step =7df8a429a89ae665 | y < MAP_HEIGHT | +0 +1 | MAP_HEIGHT=22 -- the same
+aim_range =7b2cf6e0c99b5603 | (MAP_WIDTHasi32) max MAP_HEIGHTasi32 | -1 +0 +1 | MAP_WIDTH=80,MAP_HEIGHT=22 -- two constants, far apart
+arrow_effect =68d96e9e66862b3c | damage <= 0 | -1 -- the line above holds damage at zero or more
+dart_effect =0763f86a74ccef35 | damage <= 0 | -1 -- the same
+chunk_into =917f28a03912eafb | target max 1 | -1 +0 +1 -- the one caller passes its own WAVES, 60
+load_game =c323c1953555e7cb | es.plated > 0 | -1 -- unsigned
+load_game =c323c1953555e7cb | es.forged > 0 | -1 -- unsigned
+load_game =c323c1953555e7cb | retired > 0 | -1 -- unsigned
+auto_fight_target =0be1fae3752d5073 | chebyshev(pos) <= 1 | -1 -- no foe stands on the player's own tile
+TrapDef::pick =7a0888f0faf2e48b | t.min_depth <= depth.max(1) | +1 -- every row in TRAPS starts at floor 1; a deeper row makes this rule false
+magic_map_reveal_step =17dbd207607299b8 | mm.cursor >= mm.waves.len() | +1 -- the cursor moves one wave at a time and stops the sweep at the end
+set_speed =01dd51dbb61267d6 | kind.rate() < before.rate() | -1 | SLOW_RATE=1,NORMAL_RATE=2,QUICK_RATE=3,FAST_RATE=4 -- read only for haste, whose one drop is Fast to Slow

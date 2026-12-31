@@ -308,3 +308,36 @@ fn a_staircase_leaves_a_shape_something_else_still_lends() {
         );
     }
 }
+
+/// A drain that would pass its floor stops on it, and one that lands on it or
+/// short of it takes its whole amount.
+#[test]
+fn a_drain_takes_all_it_can_above_its_floor() {
+    let (floor, amount) = (1, 4);
+    for spare in [-1, 0, 1] {
+        let mut w = arena(1);
+        let you = hero(&mut w, at(10, 10));
+        w.get_mut::<Fighter>(you).unwrap().power = floor + amount + spare;
+        assert!(matches!(
+            drain_power(&mut w, you, amount, Some(floor)),
+            Drain::Took
+        ));
+        let left = w.get::<Fighter>(you).unwrap().power;
+        assert_eq!(left, floor + spare.max(0));
+    }
+}
+
+/// Strength comes back a point at a time up to its full measure. An arm at it,
+/// or somehow past it, is left alone.
+#[test]
+fn lost_strength_comes_back_only_up_to_full() {
+    for (short, mends) in [(1, true), (0, false), (-1, false)] {
+        let mut w = arena(1);
+        let you = hero(&mut w, at(10, 10));
+        let full = w.get::<Fighter>(you).unwrap().max_power;
+        w.get_mut::<Fighter>(you).unwrap().power = full - short;
+        assert_eq!(restore_one_power(&mut w, you), mends);
+        let now = w.get::<Fighter>(you).unwrap().power;
+        assert_eq!(now, full - short + i32::from(mends));
+    }
+}

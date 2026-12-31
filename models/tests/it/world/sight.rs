@@ -297,3 +297,35 @@ fn a_lit_room_of_any_shape_is_seen_to_its_walls_and_no_farther() {
         assert_eq!(seen, expected);
     }
 }
+
+/// Memory too short for the map grows to hold it, and memory that already does
+/// is kept, spare room and all.
+#[test]
+fn a_look_widens_only_a_memory_too_short_for_the_map() {
+    for length in [MAP_TILE_COUNT - 1, MAP_TILE_COUNT, MAP_TILE_COUNT + 1] {
+        let (mut w, you) = room();
+        w.get_mut::<Viewshed>(you).unwrap().revealed_tiles =
+            fixedbitset::FixedBitSet::with_capacity(length);
+        look(&mut w, you);
+        let memory = &w.get::<Viewshed>(you).unwrap().revealed_tiles;
+        assert_eq!(memory.len(), length.max(MAP_TILE_COUNT));
+        assert!(memory.contains(tile_index(HERE.x, HERE.y)));
+    }
+}
+
+/// A sighting counts like things up to the most one count can say.
+#[test]
+fn a_sighting_counts_no_higher_than_a_count_goes() {
+    let most = u32::from(u8::MAX);
+    for total in [most - 1, most, most + 1] {
+        let (mut w, you) = room();
+        for (spot, count) in [(NEAR, total - 100), (ACROSS, 100)] {
+            let what = "gizmo".into();
+            let count = count as u8;
+            w.spawn((Item, spot, Name { what }, Stack { count }));
+        }
+        look(&mut w, you);
+        let told = format!("{} gizmos", total.min(most));
+        assert!(said(&w)[0].contains(&told), "{:?}", said(&w));
+    }
+}

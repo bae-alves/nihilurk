@@ -1505,11 +1505,13 @@ mod tests {
 
     #[test]
     fn an_out_of_range_backpack_index_is_rejected_not_indexed() {
-        let bytes = crafted_save_with_backpack_index(1);
-        assert!(
-            load_bytes("oob", &bytes).is_err(),
-            "a crafted save with an out-of-range backpack index must error, not panic"
-        );
+        for index in [1, 2, u32::MAX] {
+            let bytes = crafted_save_with_backpack_index(index);
+            assert!(
+                load_bytes("oob", &bytes).is_err(),
+                "a crafted save with an out-of-range backpack index must error, not panic"
+            );
+        }
     }
 
     #[test]
@@ -1537,7 +1539,7 @@ mod tests {
 
     #[test]
     fn a_tile_mask_comes_back_bit_for_bit() {
-        for length in [0, 1, 64, 65, 200] {
+        for length in [0, 1, 63, 64, 65, 200] {
             let mut mask = FixedBitSet::with_capacity(length);
             mask.extend((0..length).filter(|i| i % 3 == 0));
             let bytes = postcard::to_allocvec(&mask).unwrap();
@@ -1562,10 +1564,24 @@ mod tests {
 
     #[test]
     fn the_last_floor_loads_without_a_way_down() {
-        let mut save = blank_save(vec![blank_entity()]);
-        save.depth = save.floors;
-        let w = load_bytes("last-floor", &encode(SAVE_VERSION, &save)).unwrap();
-        assert!(!w.resource::<Map>().tiles.contains(&TileType::Downstairs));
+        for (past, goes_down) in [(-1, true), (0, false), (1, false)] {
+            let mut save = blank_save(vec![blank_entity()]);
+            save.depth = save.floors.wrapping_add_signed(past);
+            let w = load_bytes("last-floor", &encode(SAVE_VERSION, &save)).unwrap();
+            let stairs = w.resource::<Map>().tiles.contains(&TileType::Downstairs);
+            assert_eq!(stairs, goes_down, "{past:+}");
+        }
+    }
+
+    /// A run has at least one floor, whatever the file says.
+    #[test]
+    fn a_run_of_no_floors_loads_as_a_run_of_one() {
+        for (saved, loaded) in [(0, 1), (1, 1), (2, 2)] {
+            let mut save = blank_save(vec![blank_entity()]);
+            save.floors = saved;
+            let w = load_bytes("floors", &encode(SAVE_VERSION, &save)).unwrap();
+            assert_eq!(w.resource::<Floors>().last, loaded);
+        }
     }
 
     #[test]
@@ -1574,18 +1590,21 @@ mod tests {
         worked.item = true;
         worked.plated = 2;
         worked.forged = 1;
+        let mut thin = blank_entity();
+        thin.item = true;
+        thin.plated = 1;
         let mut bare = blank_entity();
         bare.item = true;
         let mut w = load_bytes(
             "plated",
-            &encode(SAVE_VERSION, &blank_save(vec![worked, bare])),
+            &encode(SAVE_VERSION, &blank_save(vec![worked, thin, bare])),
         )
         .unwrap();
         let mut plated: Vec<u8> = w.query::<&Plated>().iter(&w).map(|p| p.0).collect();
         let mut forged: Vec<u8> = w.query::<&Forged>().iter(&w).map(|f| f.0).collect();
         plated.sort();
         forged.sort();
-        assert_eq!(plated, [2]);
+        assert_eq!(plated, [1, 2]);
         assert_eq!(forged, [1]);
     }
 

@@ -424,3 +424,55 @@ fn a_passive_speaks_only_to_the_player_it_helped() {
         }
     }
 }
+
+/// A hopper dies exactly when its landing leaves it no hit points.
+#[test]
+fn a_hopper_dies_at_zero_and_not_before() {
+    let mut left = std::collections::HashSet::new();
+    for health in 1..=6 {
+        for seed in 0..12 {
+            let mut w = arena(seed);
+            let you = hero(&mut w, at(10, 10));
+            w.get_mut::<Fighter>(you).unwrap().hp = health;
+            for (dx, dy) in (0..3).flat_map(|x| (0..3).map(move |y| (x, y))) {
+                let row = trap_row("arrow trap").unwrap();
+                let spot = at(9 + dx, 9 + dy);
+                w.spawn(TrapBundle::from_def(row, TrapReveal::Triggered, spot));
+            }
+            assert!(act(&mut w, Grant::of::<Batty>(), you, None));
+            assert_eq!(w.resource::<Ending>().player_dead, hp(&w, you) <= 0);
+            left.insert(hp(&w, you));
+        }
+    }
+    assert!([-1, 0, 1].iter().all(|n| left.contains(n)), "{left:?}");
+}
+
+/// A passive answers about as often as its row says it does.
+#[test]
+fn a_passive_keeps_its_odds() {
+    let row = ABILITIES
+        .iter()
+        .find(|a| a.effect.effect_id() == Grant::of::<Teleportitis>().effect_id())
+        .unwrap();
+    let Moment::EachTurn(chance) = row.when else {
+        panic!("it fires by itself");
+    };
+    let mut w = arena(1);
+    let you = hero(&mut w, at(10, 10));
+    lend(
+        &mut w,
+        you,
+        Grant::of::<Teleportitis>(),
+        Lifetime::Permanent,
+    );
+    let turns = 4000;
+    let mut jumps = 0;
+    for _ in 0..turns {
+        let before = pos(&w, you);
+        ability_system(&mut w);
+        jumps += u32::from(pos(&w, you) != before);
+    }
+    let expected = f64::from(turns) * chance;
+    let near = expected * 0.5..expected * 1.5;
+    assert!(near.contains(&f64::from(jumps)), "{jumps} for {expected}");
+}

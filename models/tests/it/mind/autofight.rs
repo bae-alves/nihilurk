@@ -454,3 +454,92 @@ fn a_fight_step_always_shortens_the_walk() {
     }
     assert!(open > 50 && shut > 50, "{open} open, {shut} shut");
 }
+
+/// Two ways in, one a step longer. The nearest tile beside the foe settles it,
+/// be it level with the foe or right above or below it.
+#[test]
+fn a_fight_step_takes_the_shorter_of_two_ways() {
+    use crate::common::arena;
+    let mazes = [
+        ["###@###", "##.#.##", "#.###.#", "#.#T.##", "##.####"],
+        ["###..T#", "##.##.#", "##.#.##", "##@.###", "#######"],
+    ];
+    for maze in mazes {
+        let mut w = arena::arena(1);
+        w.resource_mut::<Map>().tiles.fill(TileType::Wall);
+        let (mut you, mut foe) = (None, None);
+        for (y, row) in (5u16..).zip(maze) {
+            for (x, tile) in (5u16..).zip(row.chars()) {
+                if tile != '#' {
+                    arena::set_tile(&mut w, arena::at(x, y), TileType::Room);
+                }
+                match tile {
+                    '@' => you = Some(arena::hero(&mut w, arena::at(x, y))),
+                    'T' => foe = Some(spawn_enemy(&mut w, x, y, 5)),
+                    _ => {}
+                }
+            }
+        }
+        let (you, foe) = (you.unwrap(), foe.unwrap());
+        w.get_mut::<Viewshed>(you)
+            .unwrap()
+            .revealed_tiles
+            .insert_range(..);
+        let (from, goal) = (arena::pos(&w, you), arena::pos(&w, foe));
+        let walks = walks_to(w.resource::<Map>(), (goal.x, goal.y));
+
+        let (dx, dy) = fight_step(&mut w, foe).unwrap();
+
+        let to = tile_index(
+            from.x.wrapping_add_signed(dx),
+            from.y.wrapping_add_signed(dy),
+        );
+        let before = walks[tile_index(from.x, from.y)].unwrap();
+        assert_eq!(walks[to], Some(before - 1), "{maze:#?}");
+    }
+}
+
+/// The cutoff itself is too injured, and one hit point's worth over it is not.
+#[test]
+fn auto_fight_stops_at_its_share_of_full_health() {
+    use crate::common::arena;
+    use models::constants::travel::AUTO_FIGHT_MIN_HP_DIVISOR;
+    let mut w = arena::arena(1);
+    let you = arena::hero(&mut w, arena::at(20, 10));
+    let share = 5;
+    for (spare, too_injured) in [(1, true), (0, true), (-1, false)] {
+        let mut f = w.get_mut::<Fighter>(you).unwrap();
+        f.hp = share;
+        f.max_hp = share * AUTO_FIGHT_MIN_HP_DIVISOR + spare;
+        assert_eq!(player_too_injured(&mut w), too_injured, "{spare:+}");
+    }
+}
+
+/// The last row and the last column are floor like any other.
+#[test]
+fn a_fight_step_follows_the_edge_of_the_map() {
+    use crate::common::arena;
+    let (right, bottom) = (MAP_WIDTH - 1, MAP_HEIGHT - 1);
+    for (from, foe, step) in [
+        ((right, 5), (right, 9), (0, 1)),
+        ((5, bottom), (9, bottom), (1, 0)),
+    ] {
+        let mut w = arena::arena(1);
+        w.resource_mut::<Map>().tiles.fill(TileType::Wall);
+        for n in 5..=9 {
+            let along = if from.0 == right {
+                (right, n)
+            } else {
+                (n, bottom)
+            };
+            arena::set_tile(&mut w, arena::at(along.0, along.1), TileType::Room);
+        }
+        let you = arena::hero(&mut w, arena::at(from.0, from.1));
+        w.get_mut::<Viewshed>(you)
+            .unwrap()
+            .revealed_tiles
+            .insert_range(..);
+        let foe = spawn_enemy(&mut w, foe.0, foe.1, 5);
+        assert_eq!(fight_step(&mut w, foe), Some(step));
+    }
+}

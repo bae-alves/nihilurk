@@ -3820,4 +3820,35 @@ mod tests {
             assert!(named("dagger") >= count * worn);
         }
     }
+
+    /// The reticle opens on, tabs to and steers to what lies at the very end of
+    /// its reach, and to nothing past it.
+    #[test]
+    fn the_reticle_takes_in_the_last_tile_of_its_reach() {
+        let (mut w, player, _) = firing_range();
+        let reach = THROW_RANGE as i16;
+        for (at, inside) in [(reach - 1, true), (reach, true), (reach + 1, false)] {
+            let here = clear_the_range(&mut w, player);
+            foe_at(&mut w, off(here, at, 0));
+            let on_you = (here.x as i16, here.y as i16);
+            let on_foe = (here.x as i16 + at, here.y as i16);
+
+            assert_eq!(
+                nearest_mob(&mut w, player, THROW_RANGE, None, None, true),
+                inside.then_some((on_foe.0 as u16, on_foe.1 as u16))
+            );
+            open_reticle_for(&mut w, player, None, None, false, true, false);
+            for (ready, takes) in [(on_you, inside), ((on_foe.0 - 1, on_foe.1), inside)] {
+                let mut ts = w.resource_mut::<TargetingState>();
+                (ts.cursor_x, ts.cursor_y) = ready;
+                let key = if ready == on_you {
+                    KeyCode::Tab
+                } else {
+                    KeyCode::Char('l')
+                };
+                aim_key(&mut w, key);
+                assert_eq!(cursor(&w), if takes { on_foe } else { ready }, "{at}");
+            }
+        }
+    }
 }

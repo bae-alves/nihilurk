@@ -58,8 +58,10 @@ Only for some jobs:
 
 - Changing a workflow under `.github/`: `actionlint`.
 - Measuring which def-use paths the tests cover, in the files where defects
-  gather: `rsync`, for `du-paths/du.sh check`. The header of `du.sh` lists its
-  other commands.
+  gather, or which boundary values: `rsync`, for `du-paths/du.sh check` and
+  `du.sh bounds`. The header of `du.sh` lists its other commands.
+- Fuzzing the save loader: `cargo-fuzz`, a nightly toolchain and a C++
+  compiler. The header of `fuzz/fuzz_targets/load_save.rs` has the command.
 - Claude Code users: `npx`, for the `/codebase-architecture` command only.
 - Playing the game from a script (`.claude/skills/play-nihilurk`): `script`, from util-linux, which Linux has. See `docs/how-to/play-through-a-pty.md`.
 

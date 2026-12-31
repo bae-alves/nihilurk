@@ -194,3 +194,19 @@ fn a_rolled_style_can_be_any_of_them() {
         assert!(rolled.contains(&style), "{style:?} never came up");
     }
 }
+
+#[test]
+fn a_sweep_widens_only_a_memory_too_short_for_the_map() {
+    for length in [MAP_TILE_COUNT - 1, MAP_TILE_COUNT, MAP_TILE_COUNT + 1] {
+        let mut w = test_world(3);
+        let p = player(&mut w);
+        w.get_mut::<Viewshed>(p).unwrap().revealed_tiles =
+            fixedbitset::FixedBitSet::with_capacity(length);
+        w.resource_mut::<MagicMapReveal>()
+            .start((3, 3), MagicMapStyle::RowByRow);
+        finish_magic_map_reveal(&mut w);
+        let memory = &w.get::<Viewshed>(p).unwrap().revealed_tiles;
+        assert_eq!(memory.len(), length.max(MAP_TILE_COUNT));
+        assert_eq!(memory.count_ones(..), MAP_TILE_COUNT);
+    }
+}

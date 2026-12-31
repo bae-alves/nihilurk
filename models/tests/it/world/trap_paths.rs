@@ -820,11 +820,14 @@ fn a_burst_writes_an_epitaph_only_for_the_player_it_kills() {
 #[test]
 fn thrashing_costs_blood_whatever_has_your_leg() {
     use models::constants::traps::BEAR_TRAP_THRASH_DAMAGE;
-    let holds: [(fn(&mut World, Entity), &str); 2] = [
-        (bear_trap_thrash, strings::bear_trap_thrash()),
-        (clamped_thrash, strings::clamped_thrash()),
-    ];
-    for (thrash, line) in holds {
+    for jaws_are_alive in [false, true] {
+        let (thrash, line) = match jaws_are_alive {
+            true => (
+                clamped_thrash as fn(&mut World, Entity),
+                strings::clamped_thrash(),
+            ),
+            false => (bear_trap_thrash as _, strings::bear_trap_thrash()),
+        };
         let mut w = arena(1);
         let you = hero(&mut w, HERE);
         thrash(&mut w, you);
@@ -837,5 +840,92 @@ fn thrashing_costs_blood_whatever_has_your_leg() {
 fn a_trap_takes_the_article_its_shown_name_needs() {
     for row in FIXTURE_TRAPS {
         assert_eq!(row.display_article(), article_for(row.display_name()));
+    }
+}
+
+/// A tier's last floor still bites like the rest of it, and the next one is
+/// the first of the tier below.
+#[test]
+fn a_damage_tier_ends_after_its_last_floor() {
+    use models::constants::traps::TRAP_DAMAGE_TIER_LAST_DEPTH;
+    for (tier, last) in (0..).zip(TRAP_DAMAGE_TIER_LAST_DEPTH) {
+        assert_eq!(trap_damage_tier(last - 1), tier);
+        assert_eq!(trap_damage_tier(last), tier);
+        assert_eq!(trap_damage_tier(last + 1), tier + 1);
+    }
+}
+
+/// Armour plus comes off the roll, and a roll it swallows whole does nothing:
+/// the arrow drops where it fell.
+#[test]
+fn armour_that_matches_the_roll_turns_the_missile() {
+    use models::constants::traps::*;
+    let arrows = ARROW_DAMAGE_DICE + ARROW_DAMAGE_BONUS
+        ..=ARROW_DAMAGE_DICE * ARROW_DAMAGE_SIDES + ARROW_DAMAGE_BONUS;
+    let darts = DART_DAMAGE_DICE..=DART_DAMAGE_DICE * DART_DAMAGE_SIDES;
+    for (name, rolls) in [("arrow trap", arrows), ("dart trap", darts)] {
+        for plus in rolls.start() - 1..=rolls.end() + 1 {
+            let mut wounds = HashSet::new();
+            for seed in 0..60 {
+                let mut w = arena(seed);
+                let you = hero(&mut w, HERE);
+                plated(&mut w, you, plus);
+                let trap = lay(&mut w, name, HERE);
+                spring_trap(&mut w, trap, you);
+                let wound = 100 - hp(&w, you);
+                let dropped = w.query::<&Item>().iter(&w).count() > 0;
+                assert_eq!(dropped, wound == 0 && name == "arrow trap", "{name}");
+                wounds.insert(wound);
+            }
+            let left = rolls.clone().map(|r| (r - plus).max(0)).collect();
+            assert_eq!(wounds, left, "{name} against +{plus}");
+        }
+    }
+}
+
+/// A trap shot from afar works its effect on whoever its burst leaves alive,
+/// and never on the dead.
+#[test]
+fn a_shot_trap_takes_hold_only_of_the_living() {
+    use models::constants::traps::*;
+    let most = TRICK_SHOT_DAMAGE_DICE * TRICK_SHOT_DAMAGE_SIDES;
+    let mut left = HashSet::new();
+    for health in 1..=most + 1 {
+        for seed in 0..12 {
+            let mut w = arena(seed);
+            let you = hero(&mut w, HERE);
+            w.get_mut::<Fighter>(you).unwrap().hp = health;
+            let trap = lay(&mut w, "bear trap", HERE);
+            assert!(detonate_trap(&mut w, trap, None));
+            let alive = hp(&w, you) > 0;
+            assert_eq!(player_held_by(&mut w, Grant::of::<Pinned>()), alive);
+            assert_eq!(w.resource::<Ending>().player_dead, !alive);
+            left.insert(hp(&w, you).signum());
+        }
+    }
+    assert_eq!(left.len(), 3, "the hero never ended on exactly zero");
+}
+
+/// The last floor is the first one a trapdoor cannot leave.
+#[test]
+fn a_trapdoor_opens_on_every_floor_but_the_last() {
+    for (past, opens) in [(-1, true), (0, false), (1, false)] {
+        let (mut w, you) = crate::common::fresh_run(5);
+        let last = w.resource::<Floors>().last;
+        let depth = last.wrapping_add_signed(past);
+        w.insert_resource(Depth { what: depth });
+        trapdoor_effect(&mut w, you, true, true);
+        assert_eq!(heard(&w, strings::trapdoor_yawns_open()), opens);
+        assert_eq!(heard(&w, strings::trapdoor_grinds_shut()), !opens);
+        assert_eq!(w.resource::<Depth>().what, depth + u8::from(opens));
+    }
+}
+
+/// The surface counts as the first floor, which always has a trap to lay.
+#[test]
+fn every_depth_has_a_trap_to_lay() {
+    let mut rng = ChaCha12Rng::seed_from_u64(1);
+    for depth in [0, 1, 2] {
+        assert!(TrapDef::pick(depth, &mut rng).min_depth <= depth.max(1));
     }
 }

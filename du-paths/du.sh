@@ -7,6 +7,10 @@
 #   du.sh check [filter]    all three
 #   du.sh dump fn...        print the graph of each function, with its node numbers
 #   du.sh pin               stamp rules.txt with today's graphs, once its rules are reviewed
+#   du.sh bounds [-v] [filter]  3-point boundary coverage: every integer comparison seen with its
+#                           sides one apart, equal, and one apart the other way. -v lists them all
+#   du.sh rebound [-v] [filter] the bounds report again, from the last run
+#   du.sh pin-bounds        stamp bounds.txt with today's functions and constants
 #
 # Works on a copy under target/du-paths and never edits the checkout. Set DU_JOBS
 # to build with more than two jobs.
@@ -32,27 +36,47 @@ tool() {
     CARGO_TARGET_DIR=$C/tool nice cargo build -q --release --manifest-path "$D/tool/Cargo.toml"
 }
 
-sync() {
+copy() {
     mkdir -p "$T"
     tool
     rsync -a --delete --exclude /target --exclude /.git --exclude /.claude --exclude /du-paths "$R/" "$T/"
     for crate in models engine; do
         sed -i "s#^\[dependencies\]#[dependencies]\ndutrace = { path = \"$D/trace\" }#" "$T/$crate/Cargo.toml"
     done
+}
+
+# $1 is `instrument` or `bounds-instrument`, $2 its static model.
+build() {
     local only
     only=$(IFS=+; echo "${TARGETING[*]}")
-    "$TOOL" instrument "$T" "$C/static.tsv" "${FILES[@]}" "$UPDATE@$only"
+    "$TOOL" "$1" "$T" "$2" "${FILES[@]}" "$UPDATE@$only"
     cd "$T"
     CARGO_TARGET_DIR=$C/build nice cargo test -q --workspace --lib --bins --tests --no-run 2>&1 |
         { grep -A9 '^error' || true; }
 }
 
+sync() {
+    copy
+    build instrument "$C/static.tsv"
+}
+
+bounds() {
+    T=$C/btree
+    copy
+    build bounds-instrument "$C/bounds.tsv"
+    run "$C/btr"
+    rebound "$@"
+}
+
+rebound() { "$TOOL" bounds-report "$C/bounds.tsv" "$C/btr" "$R" "$D/bounds.txt" "$@"; }
+
 # The skipped test greps the sources, and instrumenting rewrites those.
 run() {
-    rm -rf "$C/tr"
-    mkdir -p "$C/tr"
+    local out=${1:-$C/tr}
+    rm -rf "$out"
+    mkdir -p "$out"
     cd "$T"
-    DUTRACE_OUT=$C/tr CARGO_TARGET_DIR=$C/build nice cargo test --workspace --lib --bins --tests \
+    DUTRACE_OUT=$out CARGO_TARGET_DIR=$C/build nice cargo test --workspace --lib --bins --tests \
         --no-fail-fast -- --skip no_raw_name_read_arrives_unreviewed >"$C/run.log" 2>&1 || true
     grep -E '^error|^test result|^test .*FAILED|panicked at' "$C/run.log"
 }
@@ -69,8 +93,9 @@ $1=="N"&&on{printf "%s@%s%s",$3,$4,$5; u=names($6); d=names($7)
 
 case ${1:-} in
 sync | run) "$1" ;;
-rep | dump) "$@" ;;
+rep | dump | bounds | rebound) "$@" ;;
 check) shift; sync; run; rep -v "$@" ;;
 pin) "$TOOL" pin "$C/static.tsv" "$D/rules.txt" ;;
-*) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 2 ;;
+pin-bounds) "$TOOL" bounds-pin "$C/bounds.tsv" "$R" "$D/bounds.txt" ;;
+*) sed -n '2,16s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

@@ -310,8 +310,15 @@ mod tests {
     fn a_run_belongs_to_the_board_of_its_mode() {
         let mut w = bevy_ecs::world::World::new();
         assert_eq!(Board::of(&w), Board::Normal);
-        w.insert_resource(crate::Floors::new(6));
-        assert_eq!(Board::of(&w), Board::Fast);
+        for (floors, board) in [
+            (crate::FINAL_DEPTH - 1, Board::Fast),
+            (crate::FINAL_DEPTH, Board::Normal),
+            (crate::FINAL_DEPTH + 1, Board::Normal),
+            (6, Board::Fast),
+        ] {
+            w.insert_resource(crate::Floors::new(floors));
+            assert_eq!(Board::of(&w), board, "{floors} floors");
+        }
         w.insert_resource(crate::Endless { enabled: true });
         assert_eq!(Board::of(&w), Board::Endless);
     }

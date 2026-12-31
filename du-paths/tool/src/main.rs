@@ -1,6 +1,8 @@
 //! dutool instrument <tree> <static.tsv> file...   rewrites files in place, writes the static model
 //! dutool pin <static.tsv> <rules>             stamps each rule with its function's graph
 //! dutool report <static.tsv> <tracedir> <rules> [-v] [filter]
+//! dutool bounds-{instrument,pin,report}       the same three for comparisons: see bounds.rs
+mod bounds;
 use proc_macro2::{Span, TokenStream, TokenTree};
 use quote::{quote, ToTokens};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -918,6 +920,16 @@ fn main() {
     match a[1].as_str() {
         "instrument" => instrument(&a[2], &a[3], &a[4..]),
         "pin" => pin(&a[2], &a[3]),
+        "bounds-instrument" => bounds::instrument(&a[2], &a[3], &a[4..]),
+        "bounds-pin" => bounds::pin(&a[2], &a[3], &a[4]),
+        "bounds-report" => bounds::report(
+            &a[2],
+            &a[3],
+            &a[4],
+            &a[5],
+            a.iter().any(|x| x == "-v"),
+            a[6..].iter().find(|x| *x != "-v").map(|s| s.as_str()),
+        ),
         _ => report(
             &a[2],
             &a[3],
