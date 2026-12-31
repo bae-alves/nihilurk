@@ -3217,4 +3217,607 @@ mod tests {
             "the zap found the target on the tile it was aimed at"
         );
     }
+
+    /// The player alone in a wide lit field, every tile of it in view.
+    fn firing_range() -> (World, Entity, Position) {
+        let mut w = modal_world(5);
+        let player = player_entity(&mut w);
+        let here = clear_the_range(&mut w, player);
+        (w, player, here)
+    }
+
+    /// Puts the range back as [`firing_range`] built it. A floor is slow to
+    /// generate, so a test with many cases builds one and clears it for each.
+    fn clear_the_range(w: &mut World, player: Entity) -> Position {
+        let strays: Vec<Entity> = w
+            .iter_entities()
+            .map(|e| e.id())
+            .filter(|&e| e != player)
+            .collect();
+        for e in strays {
+            w.despawn(e);
+        }
+        let here = Position { x: 40, y: 11 };
+        *w.get_mut::<Position>(player).unwrap() = here;
+        w.get_mut::<Backpack>(player).unwrap().items.clear();
+        let mut body = w.get_mut::<Fighter>(player).unwrap();
+        body.hp = body.max_hp;
+        sync_equipment_effects(w, player);
+        revoke_matching(w, player, |h| matches!(h.lifetime, Lifetime::Turns(_)));
+
+        let field: Vec<(u16, u16)> = (6..=16)
+            .flat_map(|y| (20..=60).map(move |x| (x, y)))
+            .collect();
+        for &(x, y) in &field {
+            w.resource_mut::<Map>().tiles[tile_index(x, y)] = TileType::Room;
+        }
+        let mut view = w.get_mut::<Viewshed>(player).unwrap();
+        view.revealed_tiles.insert_range(..);
+        view.visible_tiles = field;
+        w.insert_resource(PlayerActionQueue::default());
+        w.insert_resource(SpellQueue::default());
+        w.insert_resource(ThrowQueue::default());
+        w.insert_resource(UseQueue::default());
+        w.insert_resource(ItemInfo::default());
+        w.insert_resource(GameLog::default());
+        aim_key(w, KeyCode::Esc);
+        here
+    }
+
+    fn off(here: Position, dx: i16, dy: i16) -> Position {
+        Position {
+            x: (here.x as i16 + dx) as u16,
+            y: (here.y as i16 + dy) as u16,
+        }
+    }
+
+    fn foe_at(w: &mut World, at: Position) -> Entity {
+        w.spawn((
+            Name {
+                what: "dummy".into(),
+            },
+            Mob {
+                movement_type: MovementType::Static,
+            },
+            at,
+            Fighter {
+                hp: 5,
+                max_hp: 5,
+                armor: 0,
+                power: 1,
+                max_power: 1,
+                armor_bonus: 0,
+                power_bonus: 0,
+            },
+            Faction::Monster,
+            Speed::new(SpeedKind::Normal),
+        ))
+        .id()
+    }
+
+    /// Puts a fixture item in the player's pack.
+    fn carry(w: &mut World, player: Entity, name: &str) -> Entity {
+        let item = spawn_named(w, name, Position { x: 0, y: 0 }).unwrap();
+        w.entity_mut(item).remove::<Position>();
+        w.get_mut::<Backpack>(player).unwrap().items.push(item);
+        item
+    }
+
+    /// Puts a fixture item in the player's hand.
+    fn wield(w: &mut World, player: Entity, name: &str) -> Entity {
+        let item = carry(w, player, name);
+        toggle_equipped(w, player, item);
+        w.resource_mut::<GameLog>().history.clear();
+        item
+    }
+
+    fn last_line(w: &World) -> String {
+        let log = &w.resource::<GameLog>().history;
+        log.iter().last().cloned().unwrap_or_default()
+    }
+
+    fn cursor(w: &World) -> (i16, i16) {
+        let ts = w.resource::<TargetingState>();
+        (ts.cursor_x, ts.cursor_y)
+    }
+
+    fn aim_key(w: &mut World, code: KeyCode) -> bool {
+        handle_targeting_input(w, KeyEvent::new(code, KeyModifiers::NONE)).unwrap()
+    }
+
+    /// Every key that steers the reticle, by the step it takes.
+    #[test]
+    fn each_steering_key_moves_the_reticle_one_tile_its_own_way() {
+        let (mut w, player, _) = firing_range();
+        use KeyCode::{Char, Down, Left, Right, Up};
+        let keys: [(&[KeyCode], (i16, i16)); 9] = [
+            (&[Char('k'), Up, Char('8')], (0, -1)),
+            (&[Char('j'), Down, Char('2')], (0, 1)),
+            (&[Char('h'), Left, Char('4')], (-1, 0)),
+            (&[Char('l'), Right, Char('6')], (1, 0)),
+            (&[Char('y'), Char('7')], (-1, -1)),
+            (&[Char('u'), Char('9')], (1, -1)),
+            (&[Char('b'), Char('1')], (-1, 1)),
+            (&[Char('n'), Char('3')], (1, 1)),
+            (&[Char('z'), Char('?')], (0, 0)),
+        ];
+        for (codes, (dx, dy)) in keys {
+            for &code in codes {
+                let here = clear_the_range(&mut w, player);
+                open_reticle_for(&mut w, player, None, None, false, true, false);
+                assert!(!aim_key(&mut w, code), "aiming spent a turn");
+                assert_eq!(
+                    cursor(&w),
+                    (here.x as i16 + dx, here.y as i16 + dy),
+                    "{code:?}"
+                );
+                assert!(w.resource::<TargetingState>().active);
+                assert!(!w.resource::<ItemInfo>().open);
+            }
+        }
+    }
+
+    #[test]
+    fn escape_puts_the_reticle_away_whatever_it_was_for() {
+        let (mut w, player, _) = firing_range();
+        let spell = spell_row("Sting");
+        let item = carry(&mut w, player, "dagger");
+        for (looking, throwing, reach) in [
+            (true, false, false),
+            (false, true, false),
+            (false, false, true),
+        ] {
+            open_reticle_for(&mut w, player, Some(item), spell, looking, throwing, reach);
+            assert!(!aim_key(&mut w, KeyCode::Esc));
+            let ts = w.resource::<TargetingState>();
+            assert!(!ts.active && !ts.looking && !ts.throwing && !ts.reach_attack);
+            assert!(ts.item.is_none() && ts.spell_effect.is_none());
+        }
+    }
+
+    /// The reticle stops at the end of its reach and at the edge of the view,
+    /// and stays where it was.
+    #[test]
+    fn the_reticle_stays_in_reach_and_in_view() {
+        let (mut w, player, here) = firing_range();
+        for (key, dx, dy) in [('l', 1, 0), ('h', -1, 0), ('j', 0, 1), ('k', 0, -1)] {
+            open_reticle_for(&mut w, player, None, None, false, false, true);
+            aim_key(&mut w, KeyCode::Char(key));
+            aim_key(&mut w, KeyCode::Char(key));
+            assert_eq!(cursor(&w), (here.x as i16 + dx, here.y as i16 + dy));
+        }
+
+        w.get_mut::<Viewshed>(player).unwrap().visible_tiles = vec![(here.x, here.y)];
+        open_reticle_for(&mut w, player, None, None, true, false, false);
+        aim_key(&mut w, KeyCode::Char('l'));
+        assert_eq!(cursor(&w), (here.x as i16, here.y as i16));
+    }
+
+    /// `Tab` goes round everything in reach in reading order, back to the first
+    /// after the last, and stays put when there is nothing.
+    #[test]
+    fn tab_goes_round_what_is_in_reach() {
+        let (mut w, player, here) = firing_range();
+        let unseen = off(here, 0, 1);
+        spawn_named(&mut w, "dagger", here).unwrap();
+        foe_at(&mut w, off(here, THROW_RANGE as i16 + 1, 0));
+        foe_at(&mut w, unseen);
+        let mut view = w.get_mut::<Viewshed>(player).unwrap();
+        view.visible_tiles
+            .retain(|&tile| tile != (unseen.x, unseen.y));
+        open_reticle_for(&mut w, player, None, None, false, true, false);
+        assert!(!aim_key(&mut w, KeyCode::Tab));
+        assert_eq!(cursor(&w), (here.x as i16, here.y as i16));
+
+        let stops = [off(here, 2, -1), off(here, -2, 0), off(here, 1, 1)];
+        for at in stops {
+            foe_at(&mut w, at);
+        }
+        for at in stops.iter().chain(&stops[..1]) {
+            assert!(!aim_key(&mut w, KeyCode::Tab));
+            assert_eq!(cursor(&w), (at.x as i16, at.y as i16));
+        }
+    }
+
+    /// A gaze is answered only by what has one to give and only when it takes
+    /// hold. It spends the turn and puts the reticle away.
+    #[test]
+    fn looking_a_gorgon_in_the_eye_costs_the_turn() {
+        let (mut w, player, _) = firing_range();
+        for (gorgon, overwhelmed, met) in [
+            (true, false, true),
+            (true, true, false),
+            (false, false, false),
+        ] {
+            let here = clear_the_range(&mut w, player);
+            let at = off(here, 1, 0);
+            let foe = foe_at(&mut w, at);
+            if gorgon {
+                lend(&mut w, foe, Grant::of::<Gorgon>(), Lifetime::Permanent);
+            }
+            if overwhelmed {
+                for held in [
+                    Grant::of::<Confused>(),
+                    Grant::of::<Pinned>(),
+                    Grant::of::<Rooted>(),
+                ] {
+                    lend(&mut w, player, held, Lifetime::Turns(9));
+                }
+            }
+            open_reticle_for(&mut w, player, None, None, true, false, false);
+
+            assert_eq!(aim_key(&mut w, KeyCode::Tab), met);
+
+            let ts = w.resource::<TargetingState>();
+            assert_eq!((ts.active, ts.looking), (!met, !met));
+            let said = &w.resource::<GameLog>().history;
+            assert_eq!(said.iter().any(|l| l == strings::well_played()), met);
+            assert_eq!(w.get::<Petrified>(player).is_some(), met);
+        }
+    }
+
+    /// A look says what stands there and, on a line of its own, what to beware.
+    #[test]
+    fn a_look_at_a_dangerous_foe_takes_two_lines() {
+        let (mut w, player, _) = firing_range();
+        for (at_foe, dangerous, lines) in [(true, true, 2), (true, false, 1), (false, false, 0)] {
+            let here = clear_the_range(&mut w, player);
+            let foe = foe_at(&mut w, off(here, 1, 0));
+            if dangerous {
+                let spells = vec![spell_row("Sting").unwrap()];
+                w.entity_mut(foe).insert(Spellset { slots: spells });
+            }
+            open_reticle_for(&mut w, player, None, None, true, false, false);
+            let key = if at_foe { KeyCode::Tab } else { KeyCode::Up };
+            let before = w.resource::<GameLog>().history.len();
+            aim_key(&mut w, key);
+            assert_eq!(w.resource::<GameLog>().history.len() - before, lines);
+        }
+    }
+
+    /// What confirming a shot asks the schedule to do, for every purpose the
+    /// reticle has, on the player's own tile and on another.
+    #[test]
+    fn confirming_queues_what_the_reticle_was_for() {
+        let (mut w, player, _) = firing_range();
+        #[derive(Clone, Copy, PartialEq, Debug)]
+        enum For {
+            Look,
+            Reach,
+            Spell,
+            Throw,
+            Use,
+        }
+        for purpose in [For::Look, For::Reach, For::Spell, For::Throw, For::Use] {
+            for case in 0..12u32 {
+                let (armed, able) = (case & 1 > 0, case & 2 > 0);
+                let aim = [(0, 0), (0, 2), (2, 0)][(case / 4) as usize];
+                let here = clear_the_range(&mut w, player);
+                let points = if able { 99 } else { 0 };
+                w.entity_mut(player).insert(Magic {
+                    points,
+                    max_points: 99,
+                });
+                let name = if purpose == For::Use {
+                    "wand of fire"
+                } else {
+                    "whip"
+                };
+                let item = armed.then(|| carry(&mut w, player, name));
+                if !able {
+                    w.get_mut::<Backpack>(player).unwrap().items.clear();
+                }
+                let spell = spell_row("Sting").filter(|_| purpose == For::Spell);
+                let target = off(here, aim.0, aim.1);
+                {
+                    let mut ts = w.resource_mut::<TargetingState>();
+                    ts.active = true;
+                    ts.item = item;
+                    ts.spell_effect = spell;
+                    ts.looking = purpose == For::Look;
+                    ts.throwing = purpose == For::Throw;
+                    ts.reach_attack = purpose == For::Reach;
+                    ts.cursor_x = target.x as i16;
+                    ts.cursor_y = target.y as i16;
+                }
+
+                let key = if able {
+                    KeyCode::Enter
+                } else {
+                    KeyCode::Char(' ')
+                };
+                let spent = aim_key(&mut w, key);
+
+                let label = format!("{purpose:?} case {case}");
+                let elsewhere = target != here;
+                let queued = [
+                    w.resource::<PlayerActionQueue>().actions.len(),
+                    w.resource::<SpellQueue>().spells.len(),
+                    w.resource::<ThrowQueue>().throws.len(),
+                    w.resource::<UseQueue>().uses.len(),
+                ];
+                let expected = match purpose {
+                    _ if !elsewhere => [0; 4],
+                    For::Look => [0; 4],
+                    For::Reach => [usize::from(armed), 0, 0, 0],
+                    For::Spell => [0, usize::from(able), 0, 0],
+                    For::Throw => [0, 0, usize::from(armed && able), 0],
+                    For::Use => [0, 0, 0, usize::from(armed && able)],
+                };
+                assert_eq!(queued, expected, "{label}");
+                assert_eq!(spent, expected != [0; 4], "{label}");
+                let ts = w.resource::<TargetingState>();
+                assert!(!ts.active && ts.item.is_none() && ts.spell_effect.is_none());
+                assert!(!ts.looking && !ts.throwing && !ts.reach_attack);
+                let scolded = last_line(&w) == strings::great_idea_but_no();
+                assert_eq!(scolded, !elsewhere && purpose != For::Look, "{label}");
+            }
+        }
+    }
+
+    /// An item that needs aiming raises the reticle, one that does not is used
+    /// at once, and one that cannot be used says why.
+    #[test]
+    fn using_an_item_aims_it_only_when_it_has_to_be_aimed() {
+        let (mut w, player, _) = firing_range();
+        let cases = [
+            ("potion of healing", false, false),
+            ("wand of light", false, false),
+            ("wand of fire", false, true),
+            ("dagger", true, true),
+            ("snack", true, false),
+        ];
+        for (name, ranged, aims) in cases {
+            for stuck in [false, true] {
+                clear_the_range(&mut w, player);
+                let item = carry(&mut w, player, name);
+                if ranged {
+                    w.entity_mut(item).insert(Ranged { range: 3 });
+                }
+                if stuck {
+                    let worn = Equipped {
+                        by: Some(player),
+                        slot: Slot::Hand,
+                    };
+                    w.entity_mut(item).insert((worn, Curse));
+                }
+
+                let spent = use_or_aim(&mut w, player, item);
+
+                let label = format!("{name} stuck {stuck}");
+                let refused = stuck || name == "snack";
+                let ts = w.resource::<TargetingState>();
+                assert_eq!(ts.active, aims && !refused, "{label}");
+                assert!(!ts.throwing, "{label}");
+                assert_eq!(spent, !aims && !refused, "{label}");
+                assert_eq!(w.resource::<UseQueue>().uses.len(), usize::from(spent));
+                assert_eq!(last_line(&w).is_empty(), !refused, "{label}");
+            }
+        }
+    }
+
+    /// `f`, `v` and a throw from the pack, for every hand they can find: what
+    /// they aim, or the line that says why not.
+    #[test]
+    fn a_shot_needs_the_right_thing_in_a_free_hand() {
+        let (mut w, player, _) = firing_range();
+        type Begin = fn(&mut World) -> std::io::Result<bool>;
+        let fire: (&str, Begin) = ("f", begin_fire);
+        let reach: (&str, Begin) = ("v", begin_reach_attack);
+        for (key, begin) in [fire, reach] {
+            for hand in ["nothing", "boomerang", "short bow", "whip"] {
+                for (quiver, cursed) in [(false, false), (true, false), (true, true)] {
+                    clear_the_range(&mut w, player);
+                    let held = (hand != "nothing").then(|| wield(&mut w, player, hand));
+                    let arrow = quiver.then(|| carry(&mut w, player, "arrow"));
+                    if cursed {
+                        for item in held.into_iter().chain(arrow) {
+                            let worn = Equipped {
+                                by: Some(player),
+                                slot: w.get::<Equipped>(item).map_or(Slot::Finger, |e| e.slot),
+                            };
+                            w.entity_mut(item).insert((worn, Curse));
+                        }
+                    }
+
+                    assert!(!begin(&mut w).unwrap(), "aiming spent a turn");
+
+                    let aimed = match (key, hand) {
+                        (_, "boomerang") => held.filter(|_| !cursed),
+                        ("f", "short bow") => arrow.filter(|_| !cursed),
+                        ("v", "whip") => held,
+                        _ => None,
+                    };
+                    let label = format!("{key} with {hand}, quiver {quiver}, cursed {cursed}");
+                    let ts = w.resource::<TargetingState>();
+                    assert_eq!(ts.active, aimed.is_some(), "{label}");
+                    assert_eq!(ts.item, aimed, "{label}");
+                    assert_eq!(ts.reach_attack, key == "v" && hand == "whip", "{label}");
+                    assert_eq!(last_line(&w).is_empty(), aimed.is_some(), "{label}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_thing_stuck_to_your_hand_cannot_be_aimed_for_a_throw() {
+        let (mut w, player, _) = firing_range();
+        for cursed in [false, true] {
+            clear_the_range(&mut w, player);
+            let item = wield(&mut w, player, "dagger");
+            if cursed {
+                w.entity_mut(item).insert(Curse);
+            }
+            aim_throw(&mut w, player, item);
+            let ts = w.resource::<TargetingState>();
+            assert_eq!((ts.active, ts.throwing), (!cursed, !cursed));
+            assert_eq!(last_line(&w).is_empty(), !cursed);
+        }
+    }
+
+    /// Each reticle reaches as far as what it aims, and only that far.
+    #[test]
+    fn the_reticle_reaches_as_far_as_what_it_aims() {
+        let (mut w, player, _) = firing_range();
+        let whip = carry(&mut w, player, "whip");
+        let wand = carry(&mut w, player, "wand of slow monster");
+        let spell = spell_row("Sting").unwrap();
+        let reach = |item, spell, looking, throwing, reach_attack| {
+            aim_range(&w, player, item, spell, looking, throwing, reach_attack)
+        };
+        assert!(reach(None, None, true, false, false) >= MAP_WIDTH as i32);
+        assert_eq!(reach(None, Some(spell), false, false, false), spell.range);
+        assert_eq!(reach(None, None, false, true, false), THROW_RANGE);
+        assert_eq!(
+            reach(Some(whip), None, false, true, false),
+            throw_reach(&w, player, whip)
+        );
+        assert_eq!(
+            reach(Some(whip), None, false, false, true),
+            w.get::<Reach>(whip).unwrap().0
+        );
+        assert_eq!(reach(None, None, false, false, true), 1);
+        assert_eq!(
+            reach(Some(wand), None, false, false, false),
+            w.get::<Ranged>(wand).unwrap().range
+        );
+    }
+
+    /// `Tab` on the bare map, through each reason it refuses and each way it
+    /// takes the turn.
+    #[test]
+    fn tab_fights_or_says_why_not() {
+        let (mut w, player, _) = firing_range();
+        #[derive(Clone, Copy, PartialEq, Debug)]
+        enum Then {
+            Says(&'static str),
+            Steps,
+            Throws,
+        }
+        use Then::*;
+        let far = off(Position { x: 40, y: 11 }, 18, 0);
+        let near = off(Position { x: 40, y: 11 }, 3, 0);
+        let cases: [(&str, &str, Option<Position>, Then); 14] = [
+            (
+                "nothing",
+                "confused",
+                None,
+                Says(strings::too_confused_right_now()),
+            ),
+            ("nothing", "injured", None, Says(strings::too_injured_now())),
+            ("nothing", "", None, Says(strings::nothing_to_fight())),
+            (
+                "nothing",
+                "walled",
+                Some(near),
+                Says(strings::cant_reach_it()),
+            ),
+            ("nothing", "", Some(near), Steps),
+            ("short bow", "", None, Says(strings::nothing_to_fight())),
+            ("short bow", "", Some(near), Says(strings::out_of_ammo())),
+            ("short bow", "arrow", Some(near), Throws),
+            (
+                "short bow",
+                "arrow far",
+                Some(far),
+                Says(strings::out_of_range()),
+            ),
+            (
+                "short bow",
+                "arrow walled",
+                Some(near),
+                Says(strings::no_clear_shot()),
+            ),
+            ("boomerang", "", None, Says(strings::nothing_to_fight())),
+            ("boomerang", "", Some(near), Throws),
+            ("boomerang", "", Some(far), Says(strings::out_of_range())),
+            ("boomerang", "cursed", Some(near), Says("")),
+        ];
+        for (hand, plight, foe, then) in cases {
+            let here = clear_the_range(&mut w, player);
+            let held = (hand != "nothing").then(|| wield(&mut w, player, hand));
+            if plight.contains("arrow") {
+                carry(&mut w, player, "arrow");
+            }
+            if let (Some(held), "cursed") = (held, plight) {
+                w.entity_mut(held).insert(Curse);
+            }
+            if plight == "confused" {
+                lend(&mut w, player, Grant::of::<Confused>(), Lifetime::Turns(9));
+            }
+            if plight == "injured" {
+                w.get_mut::<Fighter>(player).unwrap().hp = 1;
+            }
+            if plight.contains("walled") {
+                for (dx, dy) in (-1..=1).flat_map(|dx| (-1..=1).map(move |dy| (dx, dy))) {
+                    let at = off(here, dx, dy);
+                    if at != here {
+                        w.resource_mut::<Map>().tiles[tile_index(at.x, at.y)] = TileType::Wall;
+                    }
+                }
+            }
+            if let Some(at) = foe {
+                foe_at(&mut w, at);
+            }
+
+            let spent = auto_fight_turn(&mut w);
+
+            let label = format!("{hand}, {plight}, foe {foe:?}");
+            assert_eq!(spent, matches!(then, Steps | Throws), "{label}");
+            let throws = w.resource::<ThrowQueue>().throws.len();
+            assert_eq!(throws, usize::from(then == Throws), "{label}");
+            let steps = w.resource::<PlayerActionQueue>().actions.len();
+            assert_eq!(steps, usize::from(then == Steps), "{label}");
+            match then {
+                Says("") => assert!(!last_line(&w).is_empty(), "{label}"),
+                Says(line) => assert_eq!(last_line(&w), line, "{label}"),
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn tab_throws_at_a_foe_at_the_very_end_of_the_range_and_no_further() {
+        let (mut w, player, _) = firing_range();
+        for (beyond, throws) in [(0, true), (1, false)] {
+            let here = clear_the_range(&mut w, player);
+            let held = wield(&mut w, player, "boomerang");
+            let reach = throw_reach(&w, player, held) as i16;
+            foe_at(&mut w, off(here, reach + beyond, 0));
+            assert_eq!(auto_fight_turn(&mut w), throws);
+        }
+    }
+
+    /// `?` on a pile lists every thing on the tile, with what a creature wears
+    /// under the creature.
+    #[test]
+    fn a_tile_s_popup_lists_everything_on_it_and_what_it_wears() {
+        let (mut w, player, _) = firing_range();
+        for (count, worn) in [(0, 0), (1, 0), (1, 1), (1, 2), (2, 1)] {
+            let here = clear_the_range(&mut w, player);
+            let at = off(here, 1, 0);
+            for _ in 0..count {
+                let foe = foe_at(&mut w, at);
+                for slot in [Slot::Hand, Slot::Body].into_iter().take(worn) {
+                    let gear = spawn_named(&mut w, "dagger", at).unwrap();
+                    w.entity_mut(gear).remove::<Position>().insert(Equipped {
+                        by: Some(foe),
+                        slot,
+                    });
+                }
+            }
+            begin_look(&mut w).unwrap();
+            {
+                let mut ts = w.resource_mut::<TargetingState>();
+                (ts.cursor_x, ts.cursor_y) = (at.x as i16, at.y as i16);
+            }
+            assert!(!aim_key(&mut w, KeyCode::Char('?')));
+            let info = w.resource::<ItemInfo>();
+            assert_eq!(info.open, count > 0);
+            assert!(info.lines.first().is_none_or(|l| !l.is_empty()));
+            let named = |what: &str| info.lines.iter().filter(|l| l.contains(what)).count();
+            assert_eq!(named("a dummy"), count);
+            assert!(named("dagger") >= count * worn);
+        }
+    }
 }

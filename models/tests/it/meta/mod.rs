@@ -3,6 +3,7 @@
 mod content;
 mod determinism;
 mod hud;
+mod leaderboard;
 mod morgue;
 mod names;
 mod saved_enums;

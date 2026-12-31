@@ -1,0 +1,200 @@
+//! A kicked cube's whole flight: whom it homes on, where a wall stops it, and
+//! what shows when it breaks.
+
+use crate::common::arena::*;
+use bevy_ecs::prelude::*;
+use models::*;
+
+const YOU: Position = Position { x: 20, y: 10 };
+
+fn cube(w: &mut World, pos: Position) -> Entity {
+    w.spawn((IceCube, pos)).id()
+}
+
+/// The tiles the flying cube was drawn on, in flight order.
+fn flight(w: &World) -> Vec<(u16, u16)> {
+    let mut tiles: Vec<(u16, u16)> = w
+        .resource::<Particles>()
+        .live
+        .iter()
+        .filter(|m| m.frames.iter().any(|f| f.0 == '#'))
+        .map(|m| (m.x, m.y))
+        .collect();
+    tiles.dedup();
+    tiles
+}
+
+#[test]
+fn a_kicked_cube_slams_the_foe_in_sight() {
+    for effects in [true, false] {
+        for foe_health in [100, 1] {
+            for watched in [true, false] {
+                let mut w = arena(1);
+                if effects {
+                    w = with_effects(w);
+                }
+                let you = hero(&mut w, YOU);
+                let foe_at = at(25, 10);
+                let foe = creature(&mut w, foe_at);
+                w.get_mut::<Fighter>(foe).unwrap().hp = foe_health;
+                let ice = cube(&mut w, at(21, 10));
+                match watched {
+                    true => sees(&mut w, &[foe_at]),
+                    false => {
+                        w.entity_mut(foe).insert(Hidden);
+                    }
+                }
+
+                assert!(kick_ice_cube(&mut w, you, ice));
+
+                assert!(w.get_entity(ice).is_none());
+                assert!(heard(&w, strings::ice_cube_shatters()));
+                if !watched {
+                    assert_eq!(hp(&w, foe), foe_health, "an unseen foe was homed on");
+                } else if foe_health == 1 {
+                    assert!(w.get_entity(foe).is_none(), "the frail foe lived");
+                } else {
+                    assert!(hp(&w, foe) < foe_health);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_cube_with_no_tile_cannot_be_kicked() {
+    let mut w = arena(1);
+    let you = hero(&mut w, YOU);
+    let ice = w.spawn(IceCube).id();
+    assert!(!kick_ice_cube(&mut w, you, ice));
+    assert!(w.get_entity(ice).is_some());
+}
+
+/// With nobody to home on, the cube flies straight the way it was kicked and
+/// breaks against the first wall or the edge of the map, on every heading.
+#[test]
+fn a_stray_cube_breaks_where_a_wall_or_the_edge_stops_it() {
+    for dx in -1i32..=1 {
+        for dy in -1i32..=1 {
+            if (dx, dy) == (0, 0) {
+                continue;
+            }
+            for free in 0..4u16 {
+                for by_edge in [true, false] {
+                    let mut w = with_effects(arena(u64::from(free)));
+                    let from = match by_edge {
+                        true => at(edge(dx, free, MAP_WIDTH), edge(dy, free, MAP_HEIGHT)),
+                        false => YOU,
+                    };
+                    let step = |n: i32| {
+                        at(
+                            (from.x as i32 + dx * n) as u16,
+                            (from.y as i32 + dy * n) as u16,
+                        )
+                    };
+                    if !by_edge {
+                        set_tile(&mut w, step(i32::from(free) + 1), TileType::Wall);
+                    }
+                    let you = hero(&mut w, step(-1));
+                    let ice = cube(&mut w, from);
+
+                    assert!(kick_ice_cube(&mut w, you, ice));
+
+                    let crossed: Vec<(u16, u16)> = (1..=i32::from(free))
+                        .map(|n| (step(n).x, step(n).y))
+                        .collect();
+                    assert_eq!(flight(&w), crossed, "heading {dx},{dy}");
+                }
+            }
+        }
+    }
+}
+
+/// Its flight runs out even where nothing stands in the way.
+#[test]
+fn a_stray_cube_does_not_fly_forever() {
+    use models::constants::ice::FLIGHT_RANGE;
+    let mut w = with_effects(arena(1));
+    let you = hero(&mut w, at(4, 10));
+    let ice = cube(&mut w, at(5, 10));
+    assert!(kick_ice_cube(&mut w, you, ice));
+    let crossed: Vec<(u16, u16)> = (1..=FLIGHT_RANGE as u16).map(|n| (5 + n, 10)).collect();
+    assert_eq!(flight(&w), crossed);
+}
+
+/// The coordinate `free` tiles short of the edge that `heading` runs at.
+fn edge(heading: i32, free: u16, size: u16) -> u16 {
+    match heading {
+        -1 => free,
+        1 => size - 1 - free,
+        _ => size / 2,
+    }
+}
+
+/// A cube breaks the same however much of the scene there is to draw it with.
+#[test]
+fn a_cube_breaks_with_or_without_anyone_to_draw_it() {
+    for (dice, motes) in [(true, true), (true, false), (false, true), (false, false)] {
+        for seen in [true, false] {
+            for walls in 0..4 {
+                let mut w = arena(7);
+                if dice {
+                    w.insert_resource(FxRng::new(3));
+                }
+                if motes {
+                    w.init_resource::<Particles>();
+                }
+                w.init_resource::<Shake>();
+                let spot = if walls == 3 { at(0, 0) } else { YOU };
+                if walls == 1 {
+                    w.resource_mut::<Map>().tiles.fill(TileType::Wall);
+                }
+                if walls == 2 {
+                    set_tile(&mut w, at(19, 9), TileType::Wall);
+                    set_tile(&mut w, at(21, 11), TileType::Wall);
+                }
+                hero(&mut w, at(60, 18));
+                if seen {
+                    sees(&mut w, &[spot]);
+                }
+                let ice = cube(&mut w, spot);
+
+                assert!(detonate_ice_cube(&mut w, ice, None));
+
+                assert!(heard(&w, strings::ice_cube_shatters()));
+                assert!(w.get_entity(ice).is_none());
+            }
+        }
+    }
+}
+
+/// What dies of cold with a tile leaves a cube there; with none, it leaves
+/// nothing.
+#[test]
+fn a_cold_death_leaves_a_cube_only_where_there_was_a_body() {
+    for effects in [true, false] {
+        for placed in [true, false] {
+            let mut w = arena(1);
+            if effects {
+                w = with_effects(w);
+            }
+            hero(&mut w, YOU);
+            let beast = creature(&mut w, at(30, 10));
+            w.get_mut::<Fighter>(beast).unwrap().hp = 0;
+            w.entity_mut(beast).insert(ColdSlain);
+            if !placed {
+                w.entity_mut(beast).remove::<Position>();
+            }
+
+            reaper_system(&mut w);
+
+            let cubes: Vec<Position> = w
+                .query_filtered::<&Position, With<IceCube>>()
+                .iter(&w)
+                .copied()
+                .collect();
+            let expected = if placed { vec![at(30, 10)] } else { vec![] };
+            assert_eq!(cubes, expected);
+        }
+    }
+}

@@ -388,4 +388,30 @@ mod tests {
         assert_eq!(file_stamp(0), "19700101-000000");
         assert_eq!(file_stamp(1_735_689_599), "20241231-235959");
     }
+
+    /// A board that is not whole is refused, wherever it was cut, and an empty
+    /// one is a board with nobody on it.
+    #[test]
+    fn a_damaged_board_is_refused_and_an_empty_one_is_read() {
+        let path = Scratch::new("leaderboard-damaged");
+        let versions = [LEADERBOARD_VERSION, LEADERBOARD_V1];
+        let headers = versions.map(|v| postcard::to_allocvec(&v).unwrap());
+        for bytes in [&[][..], &headers[0], &headers[1]] {
+            std::fs::write(&path, bytes).unwrap();
+            let err = all(&path).err().expect("a cut-off board is not a board");
+            assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+        }
+        for version in versions {
+            let nobody: Vec<Entry> = Vec::new();
+            std::fs::write(&path, postcard::to_allocvec(&(version, nobody)).unwrap()).unwrap();
+            assert!(all(&path).unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_board_that_cannot_be_opened_is_not_an_empty_board() {
+        let dir = Scratch::new("leaderboard-dir");
+        std::fs::create_dir(&dir).unwrap();
+        assert!(all(&dir).is_err());
+    }
 }

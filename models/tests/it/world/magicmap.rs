@@ -86,3 +86,46 @@ fn style_names_and_flavour_lines_are_distinct() {
         "flavour lines must differ"
     );
 }
+
+/// The styles break into different numbers of waves, so each holds its frames
+/// for a different time to finish in about as long as the others.
+#[test]
+fn every_style_takes_about_as_long_to_play() {
+    let mut w = test_world(11);
+    let spans: Vec<u64> = MagicMapStyle::ALL
+        .into_iter()
+        .map(|style| {
+            w.resource_mut::<MagicMapReveal>().start((40, 11), style);
+            let pause = w.resource::<MagicMapReveal>().frame_ms();
+            let mut frames = 0;
+            while magic_map_reveal_step(&mut w) {
+                frames += 1;
+            }
+            frames * pause
+        })
+        .collect();
+    let (shortest, longest) = (spans.iter().min().unwrap(), spans.iter().max().unwrap());
+    assert!(longest * 2 < shortest * 3, "{spans:?}");
+}
+
+/// The sweep needs a reveal to play and a player to show it to, and it widens
+/// a memory too short to hold the map.
+#[test]
+fn a_reveal_plays_only_where_there_is_one_and_into_whatever_memory_there_is() {
+    let mut bare = World::new();
+    assert!(!magic_map_reveal_step(&mut bare));
+
+    bare.init_resource::<MagicMapReveal>();
+    bare.resource_mut::<MagicMapReveal>()
+        .start((3, 3), MagicMapStyle::RowByRow);
+    assert!(magic_map_reveal_step(&mut bare), "nobody to show it to");
+
+    let mut w = test_world(3);
+    let p = player(&mut w);
+    w.get_mut::<Viewshed>(p).unwrap().revealed_tiles = Default::default();
+    w.resource_mut::<MagicMapReveal>()
+        .start((3, 3), MagicMapStyle::Explode);
+    finish_magic_map_reveal(&mut w);
+    let memory = &w.get::<Viewshed>(p).unwrap().revealed_tiles;
+    assert_eq!(memory.count_ones(..), MAP_TILE_COUNT);
+}

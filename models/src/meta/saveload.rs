@@ -1842,4 +1842,294 @@ mod tests {
             "clear-data player name still has control bytes: {name:?}"
         );
     }
+
+    fn file(tag: &str) -> Scratch {
+        Scratch::new(&format!("saveload-{tag}"))
+    }
+
+    /// Saves `world` and hands back the bytes on the disk.
+    fn saved(tag: &str, world: &mut World) -> Vec<u8> {
+        let path = file(tag);
+        save_game(world, &path).unwrap();
+        std::fs::read(&path).unwrap()
+    }
+
+    /// One piece of floor loot carrying every item row and number there is.
+    fn laden_item<'a>() -> EntitySave<'a> {
+        EntitySave {
+            position: Some((7, 9)),
+            renderable: Some(('!', 6)),
+            invisible: true,
+            hidden: true,
+            consume: true,
+            amulet: true,
+            item: true,
+            name: Some(Cow::Borrowed("relic of all trades")),
+            value: Some(300),
+            potion: Some(crate::catalog::POTIONS[0].name.to_string()),
+            battery: Some(-3),
+            wand: Some(crate::catalog::WANDS[0].name.to_string()),
+            ranged: Some(6),
+            scroll: Some(crate::catalog::SCROLLS[0].name.to_string()),
+            pickup: Some(crate::catalog::COINS[0].name.to_string()),
+            equipped: Some(Slot::Hand),
+            equipped_by: Some(0),
+            power_die: Some(8),
+            power_bonus: Some(-2),
+            armor_die: Some(3),
+            armor_bonus: Some(1),
+            throw_bonus: Some(2),
+            max_hp_bonus: Some(5),
+            stack: Some(12),
+            curse: true,
+            megacurse: true,
+            known_quality: true,
+            vorpal: Some(Cow::Borrowed("bane")),
+            plated: 2,
+            forged: 1,
+            deck: Some(vec![
+                crate::catalog::SCROLLS[0].name.to_string(),
+                crate::catalog::POTIONS[0].name.to_string(),
+            ]),
+            ..blank_entity()
+        }
+    }
+
+    /// One creature carrying everything a body can.
+    fn laden_creature<'a>(player: bool) -> EntitySave<'a> {
+        let held = [
+            SavedLifetime::Permanent,
+            SavedLifetime::Floor,
+            SavedLifetime::Turns(300),
+            SavedLifetime::NextAction,
+        ];
+        EntitySave {
+            position: Some((5, 6)),
+            renderable: Some(('@', 14)),
+            player,
+            name: Some(Cow::Borrowed("nobody in the bestiary")),
+            viewshed: Some((9, bits(&[3, 69]))),
+            fighter: Some((30, 31, 2, 5, 6, 7, 8)),
+            magic: Some(Magic {
+                points: 3,
+                max_points: 4,
+            }),
+            faction: Some(Faction::Ally),
+            backpack: Some(vec![1, 2]),
+            score: Some(-5000),
+            mob: (!player).then_some(MovementType::Ambush),
+            effects: held
+                .into_iter()
+                .zip(crate::effects::EFFECTS)
+                .map(|(lifetime, effect)| SavedEffect {
+                    id: effect.id.to_string(),
+                    lifetime,
+                    count: 1,
+                })
+                .collect(),
+            speed: Some(SpeedKind::Quick),
+            spellset: Some(vec![crate::catalog::SPELLS[0].name.to_string()]),
+            helper: true,
+            ice_cube: true,
+            aggravated: Some((70, 11)),
+            alignment: Some(-100),
+            ..blank_entity()
+        }
+    }
+
+    /// Whatever goes into a save comes out of a load and goes into the next
+    /// save byte for byte, so nothing is lost or invented on the way through.
+    #[test]
+    fn a_save_that_is_loaded_and_saved_again_is_the_same_save() {
+        let mut save = blank_save(vec![
+            laden_creature(true),
+            laden_item(),
+            blank_entity(),
+            laden_creature(false),
+        ]);
+        save.floor_changes = 70_000;
+        save.spirits_hostile = true;
+        save.kills = vec![(Cow::Borrowed("rat"), 70_000), (Cow::Borrowed("bat"), 1)];
+        save.conducts = 5;
+        save.floors = 6;
+        save.endless = true;
+        save.depth = 9;
+        let mut w = load_bytes("again-1", &encode(SAVE_VERSION, &save)).unwrap();
+
+        let first = saved("again-2", &mut w);
+        let again = decode(&first).unwrap();
+        for (before, after) in save.entities.iter().zip(&again.entities) {
+            let bytes = |e: &EntitySave| postcard::to_allocvec(e).unwrap();
+            assert_eq!(bytes(before), bytes(after));
+        }
+        assert_eq!(again.entities.len(), save.entities.len());
+        let tally = |kills: &[(Cow<str>, u32)]| {
+            let mut tally: Vec<_> = kills.iter().map(|(n, c)| (n.to_string(), *c)).collect();
+            tally.sort();
+            tally
+        };
+        assert_eq!(tally(&again.kills), tally(&save.kills));
+        assert_eq!(
+            (again.depth, again.floors, again.endless, again.conducts),
+            (9, 6, true, 5)
+        );
+        assert_eq!(again.floor_changes, 70_000);
+        assert!(again.spirits_hostile);
+
+        let mut reloaded = load_bytes("again-3", &first).unwrap();
+        assert_eq!(saved("again-4", &mut reloaded), first);
+    }
+
+    /// The smallest worlds there are: nobody, and one entity of each kind the
+    /// save writes a different content row for.
+    #[test]
+    fn a_world_of_one_thing_or_none_survives_a_save() {
+        let named = |name: &'static str| EntitySave {
+            name: Some(Cow::Borrowed(name)),
+            ..blank_entity()
+        };
+        let disguise = EntitySave {
+            mimic: true,
+            ..named("dagger")
+        };
+        let you = EntitySave {
+            player: true,
+            magic: Some(Magic {
+                points: 1,
+                max_points: 1,
+            }),
+            speed: Some(SpeedKind::Normal),
+            ..named("NIHIL")
+        };
+        for (i, entities) in [vec![], vec![you], vec![disguise], vec![named("dagger")]]
+            .into_iter()
+            .enumerate()
+        {
+            let count = entities.len();
+            let bytes = encode(SAVE_VERSION, &blank_save(entities));
+            let mut w = load_bytes(&format!("tiny-{i}"), &bytes).unwrap();
+            let out = saved(&format!("tiny-out-{i}"), &mut w);
+            let again = decode(&out).unwrap();
+            assert_eq!(again.entities.len(), count);
+            let row = again.entities.first().and_then(|e| e.content.as_deref());
+            assert_eq!(row.is_some(), i >= 2, "case {i}: {row:?}");
+            let name = again.entities.first().and_then(|e| e.name.as_deref());
+            let expected = [None, Some("NIHIL"), Some("dagger"), Some("dagger")][i];
+            assert_eq!(name, expected);
+        }
+    }
+
+    /// A retired effect is dropped from whoever held it, and the log owns up to
+    /// how many went.
+    #[test]
+    fn several_retired_effects_are_counted() {
+        let gone = || saved_effect("no such effect");
+        let log = log_after_loading_effects("retired-many", vec![gone(), gone(), gone()]);
+        assert_eq!(log, [strings::retired_enchantment_plural(3)]);
+    }
+
+    /// A tunnel is put back only through rock. An index past the map, or one
+    /// that names floor, changes nothing, and the last floor keeps its way down
+    /// in a run with no end.
+    #[test]
+    fn dug_tiles_open_rock_and_nothing_else() {
+        let plain = load_bytes("dug-0", &encode(SAVE_VERSION, &blank_save(vec![]))).unwrap();
+        let tiles = plain.resource::<Map>().tiles.clone();
+        let find = |t: TileType| tiles.iter().position(|&x| x == t).unwrap() as u32;
+        let (rock, stair) = (find(TileType::Wall), find(TileType::Downstairs));
+        for dug in [
+            vec![rock],
+            vec![stair],
+            vec![u32::MAX],
+            vec![stair, u32::MAX, rock],
+        ] {
+            let mut save = blank_save(vec![]);
+            let opened = dug.contains(&rock);
+            save.dug_tiles = dug;
+            save.depth = 1;
+            save.floors = 1;
+            save.endless = true;
+            let w = load_bytes("dug-1", &encode(SAVE_VERSION, &save)).unwrap();
+            let map = w.resource::<Map>();
+            assert_eq!(map.tiles[rock as usize] == TileType::Passage, opened);
+            assert_eq!(map.tiles[stair as usize], TileType::Downstairs);
+        }
+    }
+
+    /// A crafted save can claim a thing wears itself. The load still ends, and
+    /// the claim comes back as it was written.
+    #[test]
+    fn gear_that_claims_to_wear_itself_still_loads() {
+        let mut entity = laden_item();
+        entity.equipped_by = Some(0);
+        let mut w = load_one("self-worn", entity);
+        let (worn, gear) = w.query::<(Entity, &Equipped)>().single(&w);
+        assert_eq!(gear.by, Some(worn));
+    }
+
+    /// A save cut short anywhere is refused as damaged rather than loaded.
+    #[test]
+    fn a_save_cut_short_is_refused() {
+        let whole = encode(SAVE_VERSION, &blank_save(vec![blank_entity()]));
+        for len in [0, 1, whole.len() / 2, whole.len() - 1] {
+            let err = load_bytes("cut", &whole[..len])
+                .err()
+                .expect("half a save must not load");
+            assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+        }
+    }
+
+    #[test]
+    fn the_terminals_own_colour_is_saved_as_white() {
+        assert_eq!(u8_to_color(color_to_u8(&Color::Reset)), Color::White);
+    }
+
+    #[test]
+    fn a_file_name_keeps_letters_digits_dashes_and_underscores() {
+        assert_eq!(file_safe("a-b_c 9/"), "a-b_c_9_");
+        assert_eq!(file_safe(&"x".repeat(200)).len(), 64);
+        assert_eq!(file_safe(""), "_");
+    }
+
+    #[test]
+    fn a_bare_file_name_needs_no_directory_made() {
+        make_parent_dir(Path::new("lurk.sav")).unwrap();
+        let dir = file("parent");
+        make_parent_dir(&dir.path().join("deep").join("lurk.sav")).unwrap();
+        assert!(dir.path().join("deep").is_dir());
+    }
+
+    /// A fresh file replaces a stale one, and never the directory standing
+    /// where it should go.
+    #[test]
+    fn a_fresh_file_starts_empty_or_not_at_all() {
+        let path = file("fresh");
+        std::fs::write(&path, "stale").unwrap();
+        drop(create_fresh(path.path()).unwrap());
+        assert_eq!(std::fs::read(&path).unwrap(), b"");
+
+        let dir = file("fresh-dir");
+        std::fs::create_dir_all(dir.path().join("inside")).unwrap();
+        assert!(create_fresh(dir.path()).is_err());
+        assert!(dir.path().join("inside").is_dir());
+    }
+
+    /// The last bytes reach the disk only as the writer closes. A disk that is
+    /// full by then leaves the old file whole and no half-written one beside it.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_disk_that_fills_up_leaves_the_old_save_whole() {
+        let path = file("full");
+        std::fs::write(&path, "the old run").unwrap();
+        let full = || std::fs::OpenOptions::new().write(true).open("/dev/full");
+
+        let result = write_atomically(&path, |writer| {
+            *writer = std::io::BufWriter::new(full()?);
+            writer.write_all(b"the new run")
+        });
+
+        assert!(result.is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"the old run");
+        assert!(!with_suffix(path.path(), ".tmp").exists());
+    }
 }

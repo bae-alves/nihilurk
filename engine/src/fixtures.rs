@@ -4,6 +4,7 @@
 //! library (monsters, mostly).
 
 use bevy_ecs::prelude::*;
+use models::constants::loot::IMPROVISED_THROW_DIE;
 use models::constants::wands::BLAST_RADIUS;
 use models::*;
 
@@ -12,6 +13,7 @@ static WANDS: &[&WandDef] = &[
     &WandDef::new("wand of fire",          Color::Red,         8, BlastPalette::Fire,   wands::fire).attack().element(Element::Fire).bursts().wasted_on(wands::fireproof),
     &WandDef::new("wand of cold",          Color::Blue,        8, BlastPalette::Frost,  wands::cold).attack().element(Element::Cold).bursts().wasted_on(wands::coldproof),
     &WandDef::new("wand of slow monster",  Color::DarkCyan,    6, BlastPalette::Warp,   wands::slow_monster).wasted_on(wands::already_slow).thrown(Thrown::blast(wands::slow_entity)),
+    &WandDef::new("wand of light",         Color::Yellow,      8, BlastPalette::Force,  wands::light).unaimed(),
 ];
 
 #[rustfmt::skip]
@@ -19,6 +21,17 @@ const WEAPONS: &[WeaponDef] = &[
     WeaponDef::new("dagger",           Color::Grey,       4).missile(8).piercing(),
     WeaponDef::new("boomerang",        Color::DarkYellow, 4).returning(),
     WeaponDef::new("war hammer",       Color::DarkGrey,   9).grants(&[Grant::of::<ShattersStone>()]),
+    WeaponDef::new("whip",             Color::DarkMagenta, 3).reach(5).reach_piercing(),
+];
+
+#[rustfmt::skip]
+const LAUNCHERS: &[LauncherDef] = &[
+    LauncherDef { name: "short bow", color: Color::DarkYellow, grants: &[Grant::of::<FireArrow>()], melee_cap: 1 },
+];
+
+#[rustfmt::skip]
+static AMMO: &[&AmmoDef] = &[
+    &AmmoDef { name: "arrow", color: Color::DarkYellow, die: IMPROVISED_THROW_DIE, launched_die: 4, launched_by: Grant::of::<FireArrow>(), on_blood: |_, _| {} },
 ];
 
 #[rustfmt::skip]
@@ -60,6 +73,12 @@ pub fn spawn_named(world: &mut World, name: &str, pos: Position) -> Option<Entit
         return Some(row.spawn(world, pos));
     }
     if let Some(row) = find(WEAPONS, name, |r| r.name) {
+        return Some(row.spawn(world, pos));
+    }
+    if let Some(row) = find(LAUNCHERS, name, |r| r.name) {
+        return Some(row.spawn(world, pos));
+    }
+    if let Some(row) = find(AMMO, name, |r| r.name) {
         return Some(row.spawn(world, pos));
     }
     models::spawn_named(world, name, pos)

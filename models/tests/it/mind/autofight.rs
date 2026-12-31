@@ -273,3 +273,88 @@ fn far_reachable_tile(w: &mut World, start: (u16, u16), min_dist: u32) -> Option
     }
     farthest
 }
+
+/// Where the foe stands against you decides the step: a strike when it is in
+/// reach, a hop toward it when it is not, nothing when no way is open.
+#[test]
+fn a_fight_step_strikes_closes_or_gives_up() {
+    use crate::common::arena;
+    let you_at = arena::at(20, 10);
+    for (dx, dy) in DIRS {
+        for distance in 1..=3 {
+            for hemmed_in in [true, false] {
+                let mut w = arena::arena(1);
+                let you = arena::hero(&mut w, you_at);
+                w.get_mut::<Viewshed>(you)
+                    .unwrap()
+                    .revealed_tiles
+                    .insert_range(..);
+                let foe = spawn_enemy(
+                    &mut w,
+                    (20 + dx * distance) as u16,
+                    (10 + dy * distance) as u16,
+                    5,
+                );
+                if hemmed_in {
+                    for (bx, by) in DIRS.into_iter().filter(|&d| distance > 1 || d != (dx, dy)) {
+                        spawn_enemy(&mut w, (20 + bx) as u16, (10 + by) as u16, 5);
+                    }
+                }
+
+                let step = fight_step(&mut w, foe);
+
+                match (distance, hemmed_in) {
+                    (1, _) => assert_eq!(step, Some((dx as i16, dy as i16))),
+                    (_, true) => assert_eq!(step, None),
+                    (_, false) => {
+                        let (sx, sy) = step.expect("open floor has a way");
+                        let left = (dx * distance - i32::from(sx))
+                            .abs()
+                            .max((dy * distance - i32::from(sy)).abs());
+                        assert_eq!(left, distance - 1, "the step did not close in");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Down a corridor one tile wide the only way in is straight ahead.
+#[test]
+fn a_foe_down_a_shaft_is_reached_head_on() {
+    use crate::common::arena;
+    let mut w = arena::arena(1);
+    w.resource_mut::<Map>().tiles.fill(TileType::Wall);
+    for y in 5..=10 {
+        arena::set_tile(&mut w, arena::at(20, y), TileType::Passage);
+    }
+    let you = arena::hero(&mut w, arena::at(20, 10));
+    w.get_mut::<Viewshed>(you)
+        .unwrap()
+        .revealed_tiles
+        .insert_range(..);
+    let foe = spawn_enemy(&mut w, 20, 5, 5);
+    assert_eq!(fight_step(&mut w, foe), Some((0, -1)));
+}
+
+/// A shot needs somebody to loose it, something to hit, and nothing between.
+#[test]
+fn a_shot_is_clear_from_a_shooter_to_a_placed_target() {
+    use crate::common::arena;
+    for (dx, dy) in DIRS {
+        for distance in 1..=3 {
+            let mut w = arena::arena(1);
+            let foe = spawn_enemy(
+                &mut w,
+                (20 + dx * distance) as u16,
+                (10 + dy * distance) as u16,
+                5,
+            );
+            assert!(!has_clear_shot(&mut w, foe), "nobody is there to shoot");
+            arena::hero(&mut w, arena::at(20, 10));
+            assert!(has_clear_shot(&mut w, foe));
+            w.entity_mut(foe).remove::<Position>();
+            assert!(!has_clear_shot(&mut w, foe));
+        }
+    }
+}
