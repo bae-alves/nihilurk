@@ -13,7 +13,8 @@
 #   du.sh pin-bounds        stamp bounds.txt with today's functions and constants
 #
 # Works on a copy under target/du-paths and never edits the checkout. Set DU_JOBS
-# to build with more than two jobs.
+# to build with more than two jobs. One command runs at a time, since they share
+# that folder: a second one says so and waits.
 set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd)
 R=$(git -C "$D" rev-parse --show-toplevel)
@@ -31,6 +32,14 @@ TARGETING=(auto_fight_turn ranged_auto_fight handle_targeting_input cycle_target
     spell_target_cursor aim_cursor_to announce_look meet_its_eyes aim_range fire_at_target
     begin_look things_at open_tile_info describe_target open_reticle open_reticle_for nearest_mob
     wasted_on begin_fire aim_returner begin_reach_attack aim_throw use_or_aim)
+
+lock() {
+    mkdir -p "$C"
+    exec 9>"$C/lock"
+    flock -n 9 && return
+    echo "du.sh: another run is using $C, waiting for it to end" >&2
+    flock 9
+}
 
 tool() {
     CARGO_TARGET_DIR=$C/tool nice cargo build -q --release --manifest-path "$D/tool/Cargo.toml"
@@ -92,10 +101,10 @@ $1=="N"&&on{printf "%s@%s%s",$3,$4,$5; u=names($6); d=names($7)
 }
 
 case ${1:-} in
-sync | run) "$1" ;;
-rep | dump | bounds | rebound) "$@" ;;
-check) shift; sync; run; rep -v "$@" ;;
-pin) "$TOOL" pin "$C/static.tsv" "$D/rules.txt" ;;
-pin-bounds) "$TOOL" bounds-pin "$C/bounds.tsv" "$R" "$D/bounds.txt" ;;
-*) sed -n '2,16s/^# \{0,1\}//p' "$0"; exit 2 ;;
+sync | run) lock; "$1" ;;
+rep | dump | bounds | rebound) lock; "$@" ;;
+check) lock; shift; sync; run; rep -v "$@" ;;
+pin) lock; "$TOOL" pin "$C/static.tsv" "$D/rules.txt" ;;
+pin-bounds) lock; "$TOOL" bounds-pin "$C/bounds.tsv" "$R" "$D/bounds.txt" ;;
+*) sed -n '2,17s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac
