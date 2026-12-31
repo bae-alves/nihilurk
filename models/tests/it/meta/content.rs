@@ -23,6 +23,18 @@ fn every_content_name_is_unique() {
     }
 }
 
+/// A blurb finds its item by name, so a renamed row loses it without a word.
+#[test]
+fn every_item_blurb_names_a_row() {
+    let rows: HashSet<&str> = content_names().into_iter().map(|(_, name)| name).collect();
+    let orphans: Vec<&str> = strings::ITEM_BLURBS
+        .iter()
+        .map(|(id, _)| *id)
+        .filter(|id| !rows.contains(id))
+        .collect();
+    assert!(orphans.is_empty(), "blurbs for no item: {orphans:?}");
+}
+
 // ---------------------------------------------------------------------------
 // Weights and depth
 // ---------------------------------------------------------------------------

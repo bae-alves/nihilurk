@@ -59,7 +59,7 @@ fn contents(w: &mut World) -> Vec<String> {
     stock
 }
 
-fn take_stairs(w: &mut World, going_down: bool) {
+pub(super) fn take_stairs(w: &mut World, going_down: bool) {
     let stairs = match going_down {
         true => TileType::Downstairs,
         false => TileType::Upstairs,

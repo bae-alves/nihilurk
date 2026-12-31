@@ -15,6 +15,7 @@ use rand::Rng;
 
 use crate::common;
 
+use super::determinism::take_stairs;
 use common::fresh_run as new_run;
 
 fn broken_invariant(w: &mut World) -> Option<String> {
@@ -137,13 +138,14 @@ fn step_or_fight(w: &mut World, player: Entity) -> bool {
 
 /// What the bot got done across a run, so the soak can prove it exercised
 /// more than walking.
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub(super) struct Tally {
     uses: u32,
     throws: u32,
     casts: u32,
     drops: u32,
     descents: u32,
+    revivals: u32,
 }
 
 /// The tile the bot aims at: the nearest creature in sight, else a tile a few
@@ -274,46 +276,100 @@ pub(super) fn bot_turn(
     step_or_fight(w, player) || head_down(w, tally).unwrap_or(false)
 }
 
+/// Plays up to `turns` turns, checking the world after each. A dead bot ends
+/// the run, or, with `revive`, gets up and plays on. Returns the turns played.
+fn soak(
+    w: &mut World,
+    player: Entity,
+    seed: u64,
+    turns: u32,
+    revive: bool,
+    tally: &mut Tally,
+) -> u32 {
+    let mut rng = ChaCha12Rng::seed_from_u64(seed ^ 0x50a6);
+    let mut schedule = turn_schedule();
+    schedule.run(w);
+
+    let started = w.resource::<Depth>().what;
+    let mut on_floor = 0;
+    let mut depth = started;
+    for turn in 0..turns {
+        if revive {
+            get_back_up(w, player, tally);
+        }
+        if w.resource::<Ending>().player_dead
+            || !bot_turn(w, player, &mut rng, tally, on_floor > 150)
+        {
+            return turn;
+        }
+        schedule.run(w);
+        on_floor += 1;
+        if w.resource::<Depth>().what != depth {
+            depth = w.resource::<Depth>().what;
+            on_floor = 0;
+        }
+        if let Some(why) = broken_invariant(w) {
+            panic!("seed {seed} from floor {started}, floor {depth}, turn {turn}: {why}");
+        }
+    }
+    turns
+}
+
+/// A bot whose health ran out is back at full health, and the run is on again.
+fn get_back_up(w: &mut World, player: Entity, tally: &mut Tally) {
+    let mut fighter = w.get_mut::<Fighter>(player).unwrap();
+    if fighter.hp > 0 {
+        return;
+    }
+    fighter.hp = fighter.max_hp;
+    w.insert_resource(Ending::default());
+    tally.revivals += 1;
+}
+
 #[test]
 fn a_bot_that_drinks_throws_and_descends_never_breaks_what_the_schedule_assumes() {
     let mut tally = Tally::default();
     for seed in 1..=24u64 {
         let (mut w, player) = new_run(seed);
-        let mut rng = ChaCha12Rng::seed_from_u64(seed ^ 0x50a6);
-        let mut schedule = turn_schedule();
-        schedule.run(&mut w);
-
-        let mut played = 0;
-        let mut on_floor = 0;
-        let mut depth = w.resource::<Depth>().what;
-        for turn in 0..400 {
-            let restless = on_floor > 150;
-            if w.resource::<Ending>().player_dead
-                || !bot_turn(&mut w, player, &mut rng, &mut tally, restless)
-            {
-                break;
-            }
-            schedule.run(&mut w);
-            played += 1;
-            on_floor += 1;
-            if w.resource::<Depth>().what != depth {
-                depth = w.resource::<Depth>().what;
-                on_floor = 0;
-            }
-            if let Some(why) = broken_invariant(&mut w) {
-                panic!("seed {seed}, turn {turn}: {why}");
-            }
-        }
+        let played = soak(&mut w, player, seed, 400, false, &mut tally);
         assert!(
             played >= 30 || w.resource::<Ending>().player_dead,
             "seed {seed}: the bot stalled after {played} turns"
         );
     }
-    eprintln!(
-        "soak: {} uses, {} throws, {} casts, {} drops, {} descents",
-        tally.uses, tally.throws, tally.casts, tally.drops, tally.descents
-    );
+    eprintln!("soak: {tally:?}");
     assert!(tally.uses > 0, "the bot never used an item");
     assert!(tally.throws > 0, "the bot never threw anything");
     assert!(tally.descents > 0, "the bot never took the stairs down");
+}
+
+const FIRST_DEEP_FLOOR: u8 = 5;
+
+/// The bot above dies near the surface, so nothing it does reaches the deep
+/// floors. This one starts on each of them and gets up whenever it dies. Each
+/// floor has a thread of its own, to keep the suite quick.
+#[test]
+fn a_bot_that_will_not_stay_dead_never_breaks_the_deep_floors() {
+    std::thread::scope(|s| {
+        for floor in FIRST_DEEP_FLOOR..=FINAL_DEPTH {
+            s.spawn(move || soak_floor(floor));
+        }
+    });
+}
+
+fn soak_floor(floor: u8) {
+    let mut tally = Tally::default();
+    for seed in 1..=2u64 {
+        let (mut w, player) = new_run(seed);
+        for _ in 1..floor {
+            take_stairs(&mut w, true);
+        }
+        let played = soak(&mut w, player, seed, 300, true, &mut tally);
+        assert!(
+            played >= 30,
+            "seed {seed}, floor {floor}: the bot stalled after {played} turns"
+        );
+    }
+    eprintln!("soak from floor {floor}: {tally:?}");
+    assert!(tally.revivals > 0, "floor {floor}: the bot never died");
 }

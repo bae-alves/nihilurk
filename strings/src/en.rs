@@ -2498,14 +2498,37 @@ pub fn info_close_hint() -> &'static str {
     "Any key closes."
 }
 
+// TODO: placeholder English; needs a human's pass.
+/// The line the info panel adds for an item, by the name of its row. Rename a
+/// row and its blurb here together.
+pub const ITEM_BLURBS: &[(&str, &str)] = &[
+    (
+        "rapier",
+        "Every hit that lands makes the next one hit harder.",
+    ),
+    (
+        "mace",
+        "Stone turns steel aside. A mace goes through it whole.",
+    ),
+    (
+        "greatclub",
+        "Stone turns steel aside. A greatclub goes through it whole.",
+    ),
+    (
+        "chaos blade",
+        "Every hit you land also lands a little on you.",
+    ),
+    (
+        "spike suit",
+        "Whoever lands a blow on you is pricked for it.",
+    ),
+];
+
 pub fn item_blurb(id: &str) -> Option<&'static str> {
-    Some(match id {
-        "rapier" => "Every hit that lands makes the next one hit harder.",
-        "war hammer" => "Stone turns steel aside. A hammer goes through it whole.",
-        "chaos blade" => "Every hit you land also lands a little on you.",
-        "spikemail" => "Whoever lands a blow on you is pricked for it.",
-        _ => return None,
-    })
+    ITEM_BLURBS
+        .iter()
+        .find(|(name, _)| *name == id)
+        .map(|(_, blurb)| *blurb)
 }
 
 // ---------------------------------------------------------------------------
