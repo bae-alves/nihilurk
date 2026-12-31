@@ -964,6 +964,18 @@ pub fn load_game(world: &mut World, path: impl AsRef<Path>) -> std::io::Result<(
             "save file does not hold exactly one player with a place, a body and eyes",
         ));
     }
+    let player_in_a_pack = save
+        .entities
+        .iter()
+        .filter_map(|es| es.backpack.as_ref())
+        .flatten()
+        .any(|&idx| save.entities[idx as usize].player);
+    if player_in_a_pack {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "save file puts the player in a pack",
+        ));
+    }
     let mobs_placed = save
         .entities
         .iter()
@@ -2154,14 +2166,29 @@ mod tests {
         }
     }
 
-    /// A pack may claim to hold its own bearer. The index is in range.
+    /// Using what is in a pack can destroy it, so the player is never in one.
     #[test]
-    fn a_pack_that_holds_its_bearer_loads() {
-        let mut entity = blank_player();
-        entity.backpack = Some(vec![0]);
-        let mut w = load_one("self-packed", entity);
-        let (bearer, pack) = w.query::<(Entity, &Backpack)>().single(&w);
-        assert_eq!(pack.items, [bearer]);
+    fn a_save_with_the_player_in_a_pack_is_refused() {
+        let with_pack = |entity: EntitySave<'static>, index| EntitySave {
+            backpack: Some(vec![index]),
+            ..entity
+        };
+        for (what, entities, loads) in [
+            ("own", vec![with_pack(blank_player(), 0)], false),
+            (
+                "another's",
+                vec![blank_player(), with_pack(blank_entity(), 0)],
+                false,
+            ),
+            (
+                "an item",
+                vec![with_pack(blank_player(), 1), blank_entity()],
+                true,
+            ),
+        ] {
+            let bytes = encode(SAVE_VERSION, &blank_save(entities));
+            assert_eq!(load_bytes("packed", &bytes).is_ok(), loads, "{what}");
+        }
     }
 
     /// A retired effect is dropped from whoever held it, and the log owns up to
