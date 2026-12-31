@@ -840,6 +840,21 @@ pub(crate) fn write_atomically(
     result
 }
 
+/// `es`, without the marks of other kinds of things if it is the player. What
+/// is an item, a monster, an ice cube or a trap can be picked up or destroyed.
+fn only_a_player(es: EntitySave) -> EntitySave {
+    if !es.player {
+        return es;
+    }
+    EntitySave {
+        item: false,
+        mob: None,
+        ice_cube: false,
+        trap: None,
+        ..es
+    }
+}
+
 /// Rebuilds the world from a postcard save file. Inserts GameState, GameLog,
 /// PlayerName, Depth, FloorChanges and Kills resources; all other resources must
 /// already be present.
@@ -1036,7 +1051,7 @@ pub fn load_game(world: &mut World, path: impl AsRef<Path>) -> std::io::Result<(
     let mut retired = 0usize;
     let mut bearers: Vec<Entity> = Vec::new();
 
-    for (i, es) in save.entities.into_iter().enumerate() {
+    for (i, es) in save.entities.into_iter().map(only_a_player).enumerate() {
         let mut em = world.entity_mut(new_ents[i]);
 
         if let Some((x, y)) = es.position {
@@ -1126,7 +1141,7 @@ pub fn load_game(world: &mut World, path: impl AsRef<Path>) -> std::io::Result<(
         if es.player || es.mob.is_some() {
             em.insert(Blood);
         }
-        if es.item && !es.player {
+        if es.item {
             em.insert(Item);
         }
         if let Some(v) = es.value {
@@ -2044,7 +2059,7 @@ mod tests {
             speed: Some(SpeedKind::Quick),
             spellset: Some(vec![crate::catalog::SPELLS[0].name.to_string()]),
             helper: true,
-            ice_cube: true,
+            ice_cube: !player,
             aggravated: Some((70, 11)),
             alignment: Some(-100),
             ..blank_entity()
@@ -2166,21 +2181,42 @@ mod tests {
         }
     }
 
-    /// An item can be picked up, sunk or destroyed. The player cannot, whatever
-    /// the save says.
+    /// Items are picked up, monsters die, cubes are kicked and traps are spent.
+    /// None of it happens to the player, whatever the save says.
     #[test]
-    fn a_player_saved_as_an_item_loads_as_a_player_only() {
-        let item = |entity: EntitySave<'static>| EntitySave {
+    fn a_player_with_the_marks_of_other_things_loads_as_a_player_only() {
+        let marked = |entity: EntitySave<'static>| EntitySave {
             item: true,
+            mob: Some(MovementType::Chase),
+            faction: Some(Faction::Monster),
+            position: Some((1, 1)),
+            ice_cube: true,
+            trap: Some((
+                crate::traps::TRAPS[0].name.to_string(),
+                TrapReveal::Triggered,
+                true,
+            )),
             ..entity
         };
-        let entities = vec![item(blank_player()), item(blank_entity())];
+        let entities = vec![marked(blank_player()), marked(blank_entity())];
         let bytes = encode(SAVE_VERSION, &blank_save(entities));
-        let mut w = load_bytes("player-item", &bytes).unwrap();
-        let mut items = w.query::<(Has<Player>, Has<Item>)>();
-        let mut marks: Vec<(bool, bool)> = items.iter(&w).collect();
-        marks.sort();
-        assert_eq!(marks, [(false, true), (true, false)]);
+        let mut w = load_bytes("marks", &bytes).unwrap();
+        let mut marks = w.query::<(
+            Has<Player>,
+            Has<Item>,
+            Has<Mob>,
+            Has<crate::ice::IceCube>,
+            Has<Trap>,
+        )>();
+        let mut loaded: Vec<_> = marks.iter(&w).collect();
+        loaded.sort();
+        assert_eq!(
+            loaded,
+            [
+                (false, true, true, true, true),
+                (true, false, false, false, false)
+            ]
+        );
     }
 
     /// Using what is in a pack can destroy it, so the player is never in one.
