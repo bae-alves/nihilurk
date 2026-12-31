@@ -68,8 +68,8 @@ use crate::effects::{
 };
 use crate::equipment::{Equipped, Slot};
 use crate::map::{
-    BloodStains, Corpses, Endless, FINAL_DEPTH, Floors, FxRng, GameRng, Map, RngSeed, Smoke,
-    TileType, regenerate_map,
+    BloodStains, Corpses, Endless, FINAL_DEPTH, Floors, FxRng, GameRng, MAP_HEIGHT, MAP_WIDTH, Map,
+    RngSeed, Smoke, TileType, regenerate_map,
 };
 use crate::monsters::{BESTIARY, MonsterDef};
 use crate::state::{Ending, GameState};
@@ -943,6 +943,27 @@ pub fn load_game(world: &mut World, path: impl AsRef<Path>) -> std::io::Result<(
             "save file names an entity index outside its own entity list",
         ));
     }
+    let on_the_map = save.entities.iter().all(|es| {
+        es.position
+            .is_none_or(|(x, y)| x < MAP_WIDTH && y < MAP_HEIGHT)
+    });
+    if !on_the_map {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "save file puts something off the map",
+        ));
+    }
+    let players: Vec<&EntitySave> = save.entities.iter().filter(|es| es.player).collect();
+    let one_whole_player = matches!(
+        players[..],
+        [es] if es.position.is_some() && es.fighter.is_some() && es.viewshed.is_some()
+    );
+    if !one_whole_player {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "save file does not hold exactly one player with a place, a body and eyes",
+        ));
+    }
     let mobs_placed = save
         .entities
         .iter()
@@ -1452,6 +1473,17 @@ mod tests {
         }
     }
 
+    /// The least a save's player can be: somewhere, alive and with eyes.
+    fn blank_player<'a>() -> EntitySave<'a> {
+        EntitySave {
+            player: true,
+            position: Some((1, 1)),
+            fighter: Some((1, 1, 0, 0, 0, 0, 0)),
+            viewshed: Some((1, FixedBitSet::new())),
+            ..blank_entity()
+        }
+    }
+
     /// A [`SaveGame`] with every field at its empty default.
     fn blank_save<'a>(entities: Vec<EntitySave<'a>>) -> SaveGame<'a> {
         SaveGame {
@@ -1485,7 +1517,7 @@ mod tests {
     /// index past the end of the list must fail to load rather than index
     /// straight into `new_ents`.
     fn crafted_save_with_backpack_index(index: u32) -> Vec<u8> {
-        let mut entity = blank_entity();
+        let mut entity = blank_player();
         entity.backpack = Some(vec![index]);
         encode(SAVE_VERSION, &blank_save(vec![entity]))
     }
@@ -1516,7 +1548,7 @@ mod tests {
 
     #[test]
     fn an_out_of_range_equipped_by_index_is_rejected_not_indexed() {
-        let mut entity = blank_entity();
+        let mut entity = blank_player();
         entity.equipped_by = Some(1);
         let err = load_bytes(
             "oob-equipped",
@@ -1556,16 +1588,58 @@ mod tests {
             entity.mob = Some(MovementType::Chase);
             entity.position = position;
             entity.faction = faction;
-            let bytes = encode(SAVE_VERSION, &blank_save(vec![entity]));
+            let bytes = encode(SAVE_VERSION, &blank_save(vec![blank_player(), entity]));
             let err = load_bytes("placeless", &bytes).err().unwrap();
             assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+        }
+    }
+
+    /// A turn reads the map under everything that has a place on it.
+    #[test]
+    fn a_save_with_something_off_the_map_is_refused() {
+        for (x, y, loads) in [
+            (MAP_WIDTH - 1, MAP_HEIGHT - 1, true),
+            (MAP_WIDTH, 0, false),
+            (0, MAP_HEIGHT, false),
+            (MAP_WIDTH + 1, 0, false),
+            (0, MAP_HEIGHT + 1, false),
+            (u16::MAX, u16::MAX, false),
+        ] {
+            let mut thing = blank_entity();
+            thing.position = Some((x, y));
+            let bytes = encode(SAVE_VERSION, &blank_save(vec![blank_player(), thing]));
+            let loaded = load_bytes("off-map", &bytes);
+            assert_eq!(loaded.is_ok(), loads, "({x}, {y})");
+        }
+    }
+
+    /// Every turn belongs to one player, who stands somewhere, sees and can be
+    /// hurt.
+    #[test]
+    fn a_save_without_exactly_one_whole_player_is_refused() {
+        let missing = |take: fn(&mut EntitySave)| {
+            let mut player = blank_player();
+            take(&mut player);
+            vec![player]
+        };
+        for (what, entities, loads) in [
+            ("one", vec![blank_player()], true),
+            ("nobody", vec![blank_entity()], false),
+            ("nothing", vec![], false),
+            ("two", vec![blank_player(), blank_player()], false),
+            ("placeless", missing(|p| p.position = None), false),
+            ("bodiless", missing(|p| p.fighter = None), false),
+            ("eyeless", missing(|p| p.viewshed = None), false),
+        ] {
+            let bytes = encode(SAVE_VERSION, &blank_save(entities));
+            assert_eq!(load_bytes("players", &bytes).is_ok(), loads, "{what}");
         }
     }
 
     #[test]
     fn the_last_floor_loads_without_a_way_down() {
         for (past, goes_down) in [(-1, true), (0, false), (1, false)] {
-            let mut save = blank_save(vec![blank_entity()]);
+            let mut save = blank_save(vec![blank_player()]);
             save.depth = save.floors.wrapping_add_signed(past);
             let w = load_bytes("last-floor", &encode(SAVE_VERSION, &save)).unwrap();
             let stairs = w.resource::<Map>().tiles.contains(&TileType::Downstairs);
@@ -1577,7 +1651,7 @@ mod tests {
     #[test]
     fn a_run_of_no_floors_loads_as_a_run_of_one() {
         for (saved, loaded) in [(0, 1), (1, 1), (2, 2)] {
-            let mut save = blank_save(vec![blank_entity()]);
+            let mut save = blank_save(vec![blank_player()]);
             save.floors = saved;
             let w = load_bytes("floors", &encode(SAVE_VERSION, &save)).unwrap();
             assert_eq!(w.resource::<Floors>().last, loaded);
@@ -1597,7 +1671,10 @@ mod tests {
         bare.item = true;
         let mut w = load_bytes(
             "plated",
-            &encode(SAVE_VERSION, &blank_save(vec![worked, thin, bare])),
+            &encode(
+                SAVE_VERSION,
+                &blank_save(vec![blank_player(), worked, thin, bare]),
+            ),
         )
         .unwrap();
         let mut plated: Vec<u8> = w.query::<&Plated>().iter(&w).map(|p| p.0).collect();
@@ -1610,7 +1687,7 @@ mod tests {
 
     /// Loads one entity holding `effects`, and returns the game log's lines.
     fn log_after_loading_effects(tag: &str, effects: Vec<SavedEffect>) -> Vec<String> {
-        let mut entity = blank_entity();
+        let mut entity = blank_player();
         entity.effects = effects;
         let w = load_one(tag, entity);
         w.resource::<GameLog>().history.clone()
@@ -1652,7 +1729,8 @@ mod tests {
         entity.position = Some((1, 1));
         entity.faction = Some(Faction::Monster);
         let mut w = load_one("bleeds", entity);
-        assert_eq!(w.query::<&Blood>().iter(&w).count(), 1);
+        let mut bleeding = w.query_filtered::<&Mob, With<Blood>>();
+        assert_eq!(bleeding.iter(&w).count(), 1);
     }
 
     #[test]
@@ -1817,8 +1895,13 @@ mod tests {
     }
 
     /// Loads a save holding only `entity`, and fails the test if it refuses.
+    /// Loads `entity`, with a player beside it if it is not one.
     fn load_one(tag: &str, entity: EntitySave) -> World {
-        load_bytes(tag, &encode(SAVE_VERSION, &blank_save(vec![entity])))
+        let entities = match entity.player {
+            true => vec![entity],
+            false => vec![entity, blank_player()],
+        };
+        load_bytes(tag, &encode(SAVE_VERSION, &blank_save(entities)))
             .expect("a well-formed save loads")
     }
 
@@ -1999,10 +2082,10 @@ mod tests {
         assert_eq!(saved("again-4", &mut reloaded), first);
     }
 
-    /// The smallest worlds there are: nobody, and one entity of each kind the
-    /// save writes a different content row for.
+    /// The smallest worlds there are: the player alone, and the player with one
+    /// entity of each other kind the save writes a different content row for.
     #[test]
-    fn a_world_of_one_thing_or_none_survives_a_save() {
+    fn a_player_alone_or_with_one_thing_survives_a_save() {
         let named = |name: &'static str| EntitySave {
             name: Some(Cow::Borrowed(name)),
             ..blank_entity()
@@ -2011,18 +2094,22 @@ mod tests {
             mimic: true,
             ..named("dagger")
         };
-        let you = EntitySave {
-            player: true,
+        let you = || EntitySave {
             magic: Some(Magic {
                 points: 1,
                 max_points: 1,
             }),
             speed: Some(SpeedKind::Normal),
-            ..named("NIHIL")
+            name: Some(Cow::Borrowed("NIHIL")),
+            ..blank_player()
         };
-        for (i, entities) in [vec![], vec![you], vec![disguise], vec![named("dagger")]]
-            .into_iter()
-            .enumerate()
+        for (i, entities) in [
+            vec![you()],
+            vec![you(), disguise],
+            vec![you(), named("dagger")],
+        ]
+        .into_iter()
+        .enumerate()
         {
             let count = entities.len();
             let bytes = encode(SAVE_VERSION, &blank_save(entities));
@@ -2030,12 +2117,51 @@ mod tests {
             let out = saved(&format!("tiny-out-{i}"), &mut w);
             let again = decode(&out).unwrap();
             assert_eq!(again.entities.len(), count);
-            let row = again.entities.first().and_then(|e| e.content.as_deref());
-            assert_eq!(row.is_some(), i >= 2, "case {i}: {row:?}");
-            let name = again.entities.first().and_then(|e| e.name.as_deref());
-            let expected = [None, Some("NIHIL"), Some("dagger"), Some("dagger")][i];
-            assert_eq!(name, expected);
+            let (yours, things): (Vec<_>, Vec<_>) = again.entities.iter().partition(|e| e.player);
+            assert_eq!(yours[0].name.as_deref(), Some("NIHIL"));
+            assert!(yours[0].content.is_none());
+            for thing in things {
+                assert_eq!(thing.name.as_deref(), Some("dagger"));
+                assert!(thing.content.is_some(), "case {i}");
+            }
         }
+    }
+
+    /// Saving takes the world as it is, with a player or without.
+    #[test]
+    fn a_world_without_a_player_is_written_whole() {
+        let dagger = |mimic| EntitySave {
+            name: Some(Cow::Borrowed("dagger")),
+            mimic,
+            ..blank_entity()
+        };
+        for (i, things) in [vec![], vec![dagger(true)], vec![dagger(false)]]
+            .into_iter()
+            .enumerate()
+        {
+            let count = things.len();
+            let entities = things.into_iter().chain([blank_player()]).collect();
+            let bytes = encode(SAVE_VERSION, &blank_save(entities));
+            let mut w = load_bytes(&format!("alone-{i}"), &bytes).unwrap();
+            let you = w.query_filtered::<Entity, With<Player>>().single(&w);
+            w.despawn(you);
+
+            let out = saved(&format!("alone-out-{i}"), &mut w);
+
+            let again = decode(&out).unwrap();
+            assert_eq!(again.entities.len(), count);
+            assert!(again.entities.iter().all(|e| e.content.is_some()));
+        }
+    }
+
+    /// A pack may claim to hold its own bearer. The index is in range.
+    #[test]
+    fn a_pack_that_holds_its_bearer_loads() {
+        let mut entity = blank_player();
+        entity.backpack = Some(vec![0]);
+        let mut w = load_one("self-packed", entity);
+        let (bearer, pack) = w.query::<(Entity, &Backpack)>().single(&w);
+        assert_eq!(pack.items, [bearer]);
     }
 
     /// A retired effect is dropped from whoever held it, and the log owns up to
@@ -2052,7 +2178,11 @@ mod tests {
     /// in a run with no end.
     #[test]
     fn dug_tiles_open_rock_and_nothing_else() {
-        let plain = load_bytes("dug-0", &encode(SAVE_VERSION, &blank_save(vec![]))).unwrap();
+        let plain = load_bytes(
+            "dug-0",
+            &encode(SAVE_VERSION, &blank_save(vec![blank_player()])),
+        )
+        .unwrap();
         let tiles = plain.resource::<Map>().tiles.clone();
         let find = |t: TileType| tiles.iter().position(|&x| x == t).unwrap() as u32;
         let (rock, stair) = (find(TileType::Wall), find(TileType::Downstairs));
@@ -2062,7 +2192,7 @@ mod tests {
             vec![u32::MAX],
             vec![stair, u32::MAX, rock],
         ] {
-            let mut save = blank_save(vec![]);
+            let mut save = blank_save(vec![blank_player()]);
             let opened = dug.contains(&rock);
             save.dug_tiles = dug;
             save.depth = 1;
@@ -2079,17 +2209,25 @@ mod tests {
     /// the claim comes back as it was written.
     #[test]
     fn gear_that_claims_to_wear_itself_still_loads() {
-        let mut entity = laden_item();
-        entity.equipped_by = Some(0);
-        let mut w = load_one("self-worn", entity);
-        let (worn, gear) = w.query::<(Entity, &Equipped)>().single(&w);
-        assert_eq!(gear.by, Some(worn));
+        for player in [false, true] {
+            let entity = EntitySave {
+                equipped_by: Some(0),
+                player,
+                position: Some((1, 1)),
+                fighter: Some((1, 1, 0, 0, 0, 0, 0)),
+                viewshed: Some((1, FixedBitSet::new())),
+                ..laden_item()
+            };
+            let mut w = load_one("self-worn", entity);
+            let (worn, gear) = w.query::<(Entity, &Equipped)>().single(&w);
+            assert_eq!(gear.by, Some(worn));
+        }
     }
 
     /// A save cut short anywhere is refused as damaged rather than loaded.
     #[test]
     fn a_save_cut_short_is_refused() {
-        let whole = encode(SAVE_VERSION, &blank_save(vec![blank_entity()]));
+        let whole = encode(SAVE_VERSION, &blank_save(vec![blank_player()]));
         for len in [0, 1, whole.len() / 2, whole.len() - 1] {
             let err = load_bytes("cut", &whole[..len])
                 .err()

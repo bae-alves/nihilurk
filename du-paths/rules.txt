@@ -4,7 +4,7 @@
 #   A>B~C>D  nor along both chains, in that order    *A       A is never reached
 #   v:A:B    v set at A never reaches its use at B   pairs    too many paths: measure def-use pairs instead
 # After reviewing a changed function's rules, run `du.sh pin`.
-load_game =96ad952dc3693ec9 pairs -- 303 nodes; one Option branch per saved component, so 2^n paths
+load_game =c2a41e0197c17630 pairs -- over 300 nodes; one Option branch per saved component, so 2^n paths
 hide_and_announce =ed397fa163fb59c5 pairs -- 79k simple paths
 stagger =e1166979481ded8e 5>9 -- the Mob was checked present at 1
 cure_one_condition =ca8b669340bbb3c0 0~5>8 0~9 -- row 0 (Blind) has an `after`; AFFLICTIONS has three rows, so the loop never ends on its first turn
@@ -43,7 +43,7 @@ reveal_traps =e9bf69fb8128e06a 7>11>12>14 9>11>12>14 8>11>12>13 -- each clause s
 all =848b950de87e3a8c 17>18 -- the refusal leaves through `?` before anything is bound
 has_clear_shot =88b759fedaa842bc 15>16>17>19 -- the line starts on the shooter's own tile
 SavedEffect::of =ce4c2e8675dd4f4f *7 -- effects_of leaves gear-lent effects out
-load_game =96ad952dc3693ec9 55>59 261>264 new_ents:76:134 retired:80:301 -- every layout has a way down; a trap row was checked before the loop; each of these two uses needs an entity, and the entity loops redefine the variable first
+load_game =c2a41e0197c17630 55>59 87>90 92>305 271>274 retired:90:309 retired:90:311 -- every layout has a way down; a save with no entity has no player and was refused, so both entity loops run, and the second sets retired each time; a trap row was checked before the loop
 file_safe::{closure#1} =48d13ad65219f826 1>6 2>6 -- a false clause runs the next one
 save_game::{closure#48}::{closure#2} =8b7ca8a11101d04f *0 -- needs the disk to fill between two writes
 handle_targeting_input =2aecf89936cc1428 15>22 15>24 15>26 15>28 15>30 15>33 15>36 15>39 10>43~43>59 14>43~43>44 14>43~59>62 27>43~43>44 27>43~59>60 27>43~62>63 29>43~43>44 29>43~59>60 29>43~62>63 32>43~43>44 32>43~59>60 32>43~62>63 35>43~43>44 35>43~59>60 35>43~62>63 38>43~43>44 38>43~59>60 38>43~62>63 41>43~43>44 41>43~59>60 41>43~62>63 23>43~43>44 23>43~59>60 23>43~62>64 23>43~63>66 25>43~43>44 25>43~59>60 25>43~62>64 25>43~63>66 12>43~43>44 12>43~59>60 12>43~62>64 12>43~63>64 21>43~43>44 21>43~59>60 21>43~62>64 21>43~63>64 21>43~66>67 42>43~43>44 42>43~59>60 42>43~62>64 42>43~63>64 42>43~66>67 -- each key sets exactly one of cancel, confirm, cycle or a direction, and that decides the exit

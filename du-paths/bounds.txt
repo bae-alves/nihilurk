@@ -15,9 +15,9 @@ aim_range =7b2cf6e0c99b5603 | (MAP_WIDTHasi32) max MAP_HEIGHTasi32 | -1 +0 +1 | 
 arrow_effect =68d96e9e66862b3c | damage <= 0 | -1 -- the line above holds damage at zero or more
 dart_effect =0763f86a74ccef35 | damage <= 0 | -1 -- the same
 chunk_into =917f28a03912eafb | target max 1 | -1 +0 +1 -- the one caller passes its own WAVES, 60
-load_game =c323c1953555e7cb | es.plated > 0 | -1 -- unsigned
-load_game =c323c1953555e7cb | es.forged > 0 | -1 -- unsigned
-load_game =c323c1953555e7cb | retired > 0 | -1 -- unsigned
+load_game =30deb608ccabb301 | es.plated > 0 | -1 -- unsigned
+load_game =30deb608ccabb301 | es.forged > 0 | -1 -- unsigned
+load_game =30deb608ccabb301 | retired > 0 | -1 -- unsigned
 auto_fight_target =0be1fae3752d5073 | chebyshev(pos) <= 1 | -1 -- no foe stands on the player's own tile
 TrapDef::pick =7a0888f0faf2e48b | t.min_depth <= depth.max(1) | +1 -- every row in TRAPS starts at floor 1; a deeper row makes this rule false
 magic_map_reveal_step =17dbd207607299b8 | mm.cursor >= mm.waves.len() | +1 -- the cursor moves one wave at a time and stops the sweep at the end
