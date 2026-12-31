@@ -1,8 +1,8 @@
 //! The save file: one postcard blob, and the rules about what goes in it.
 //!
-//! There is exactly one save per run. It is written when the player quits,
-//! destroyed when they die, and kept as "clear data" when they win (see
-//! [`clear_data`]).
+//! There is exactly one save per run. It is written on every new floor and when
+//! the player quits, destroyed when they die, and kept as "clear data" when
+//! they win (see [`clear_data`]).
 //!
 //! ## Four things are deliberately left out
 //!
@@ -144,7 +144,7 @@ struct SavedEffect {
 }
 
 impl SavedEffect {
-    /// `None` for a gear-lent effect, which is not saved.
+    /// Never handed a gear-lent effect: [`effects_of`] leaves those out.
     fn of(held: &Held) -> Self {
         let lifetime = match held.lifetime {
             Lifetime::Permanent => SavedLifetime::Permanent,
@@ -179,6 +179,33 @@ impl SavedEffect {
     }
 }
 
+/// A [`FixedBitSet`] read back with its length checked against its bytes. The
+/// crate's own decoder panics on a damaged one. The bytes are the same.
+struct SavedBits(FixedBitSet);
+
+impl<'de> Deserialize<'de> for SavedBits {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let (length, data) = <(u64, &[u8])>::deserialize(from)?;
+        if length > data.len() as u64 * 8 {
+            return Err(serde::de::Error::custom("a tile mask longer than its data"));
+        }
+        let mut bits = FixedBitSet::with_capacity(length as usize);
+        bits.extend((0..length as usize).filter(|i| data[i / 8] >> (i % 8) & 1 == 1));
+        Ok(Self(bits))
+    }
+}
+
+fn saved_tiles<'de, D: serde::Deserializer<'de>>(from: D) -> Result<FixedBitSet, D::Error> {
+    SavedBits::deserialize(from).map(|bits| bits.0)
+}
+
+fn saved_viewshed<'de, D: serde::Deserializer<'de>>(
+    from: D,
+) -> Result<Option<(u16, FixedBitSet)>, D::Error> {
+    let saved = Option::<(u16, SavedBits)>::deserialize(from)?;
+    Ok(saved.map(|(range, bits)| (range, bits.0)))
+}
+
 /// One saved entity. Every component slot is an `Option`, which postcard encodes
 /// as a single discriminant byte when empty — so absent components cost 1 byte
 /// each with no field-name overhead. String fields borrow straight from the ECS
@@ -199,6 +226,7 @@ struct EntitySave<'a> {
     name: Option<Cow<'a, str>>,
     /// (range, fog-of-war bitset). `visible_tiles` is never saved: the
     /// visibility system rebuilds it on the first frame after load.
+    #[serde(deserialize_with = "saved_viewshed")]
     viewshed: Option<(u16, FixedBitSet)>,
     /// (hp, max_hp, armor, power, max_power, armor_bonus, power_bonus)
     fighter: Option<(i32, i32, i32, i32, i32, i32, i32)>,
@@ -354,6 +382,7 @@ struct SaveGame<'a> {
     /// The current floor's dark-room mask (see [`Map::dark`]). Rebuilt from the
     /// seed on load, then overwritten with this so any room a wand of light lit
     /// stays lit.
+    #[serde(deserialize_with = "saved_tiles")]
     dark_tiles: FixedBitSet,
     /// Tiles a wand of digging turned from rock to passage: the one thing the
     /// seed cannot rebuild about the map.
@@ -423,6 +452,8 @@ pub enum NameFault {
     /// A Windows device name (`nul`, `con`, `com1`, ...), which Windows will
     /// not let a file carry whatever its extension.
     Reserved,
+    /// The leaderboard's own file name, which a save must not land on.
+    Leaderboard,
 }
 
 /// What is wrong with `name` as a player name, if anything. Names come from the
@@ -443,6 +474,8 @@ pub fn name_fault(name: &str) -> Option<NameFault> {
         Some(NameFault::TooLong)
     } else if is_device_name(name) {
         Some(NameFault::Reserved)
+    } else if is_leaderboard_name(name) {
+        Some(NameFault::Leaderboard)
     } else {
         None
     }
@@ -458,6 +491,12 @@ fn is_device_name(name: &str) -> bool {
             && matches!(name.as_bytes()[3], b'1'..=b'9'))
 }
 
+/// Whether a save named `name` would be `leaderboard.sav`, in any case. The
+/// other boards' names are longer than [`NAME_MAX`].
+fn is_leaderboard_name(name: &str) -> bool {
+    name.eq_ignore_ascii_case("leaderboard")
+}
+
 /// `name` as read back from a file the game wrote: control characters dropped,
 /// cut to [`NAME_MAX`] characters. A hand-edited or shared file does not get
 /// to refuse a run the way a typed name does, so it is repaired instead.
@@ -468,7 +507,7 @@ pub fn clean_name(name: &str) -> String {
 /// `name` cut down to what is safe in a file name on every OS: letters and
 /// digits stay, `-` and `_` stay, everything else becomes `_`, and no more than
 /// 64 characters are kept. A Windows device name such as `nul` gets a `_` in
-/// front, and an empty name becomes `_`. A name is typed by the player, so
+/// front, `leaderboard` does too, and an empty name becomes `_`. A name is typed by the player, so
 /// `../x` must not climb out of the data dir. Every file name built from player
 /// text goes through here.
 ///
@@ -487,7 +526,7 @@ pub fn file_safe(name: &str) -> String {
             false => '_',
         })
         .collect();
-    if safe.is_empty() || is_device_name(&safe) {
+    if safe.is_empty() || is_device_name(&safe) || is_leaderboard_name(&safe) {
         format!("_{safe}")
     } else {
         safe
@@ -904,6 +943,16 @@ pub fn load_game(world: &mut World, path: impl AsRef<Path>) -> std::io::Result<(
             "save file names an entity index outside its own entity list",
         ));
     }
+    let mobs_placed = save
+        .entities
+        .iter()
+        .all(|es| es.mob.is_none() || (es.position.is_some() && es.faction.is_some()));
+    if !mobs_placed {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "save file holds a monster with no position or no side",
+        ));
+    }
     let rows_known = save.entities.iter().all(|es| {
         es.wand
             .as_deref()
@@ -1258,6 +1307,18 @@ mod tests {
         assert_eq!(name_fault("console"), None);
     }
 
+    /// A save by the leaderboard's name would sit on the leaderboard's file.
+    #[test]
+    fn the_leaderboards_name_is_no_name() {
+        let board = crate::leaderboard::path(crate::leaderboard::Board::Normal);
+        let stem = board.file_stem().unwrap().to_str().unwrap();
+        for name in [stem.to_string(), stem.to_uppercase()] {
+            assert!(name_fault(&name).is_some(), "{name}");
+            assert!(!file_safe(&name).eq_ignore_ascii_case(stem), "{name}");
+        }
+        assert_eq!(name_fault("leaderboards"), None);
+    }
+
     #[test]
     fn a_file_name_keeps_words_and_loses_paths_and_length() {
         assert_eq!(file_safe("Zoë-9_x"), "Zoë-9_x");
@@ -1464,6 +1525,41 @@ mod tests {
         assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
     }
 
+    /// [`FixedBitSet`]'s own decoder panics on a byte count that is no multiple
+    /// of eight, and believes whatever length it is told.
+    #[test]
+    fn a_tile_mask_its_bytes_cannot_fill_is_refused() {
+        for (length, data) in [(64u64, &[0u8; 3][..]), (u64::MAX, &[0; 8]), (1, &[])] {
+            let bytes = postcard::to_allocvec(&(length, data)).unwrap();
+            assert!(postcard::from_bytes::<SavedBits>(&bytes).is_err());
+        }
+    }
+
+    #[test]
+    fn a_tile_mask_comes_back_bit_for_bit() {
+        for length in [0, 1, 64, 65, 200] {
+            let mut mask = FixedBitSet::with_capacity(length);
+            mask.extend((0..length).filter(|i| i % 3 == 0));
+            let bytes = postcard::to_allocvec(&mask).unwrap();
+            let back: SavedBits = postcard::from_bytes(&bytes).unwrap();
+            assert_eq!(back.0, mask, "{length}");
+        }
+    }
+
+    /// The monsters' turn reads where each one stands and whose side it is on.
+    #[test]
+    fn a_monster_with_no_place_or_no_side_is_refused() {
+        for (position, faction) in [(None, Some(Faction::Monster)), (Some((1, 1)), None)] {
+            let mut entity = blank_entity();
+            entity.mob = Some(MovementType::Chase);
+            entity.position = position;
+            entity.faction = faction;
+            let bytes = encode(SAVE_VERSION, &blank_save(vec![entity]));
+            let err = load_bytes("placeless", &bytes).err().unwrap();
+            assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
+        }
+    }
+
     #[test]
     fn the_last_floor_loads_without_a_way_down() {
         let mut save = blank_save(vec![blank_entity()]);
@@ -1534,6 +1630,8 @@ mod tests {
     fn a_loaded_monster_still_bleeds() {
         let mut entity = blank_entity();
         entity.mob = Some(MovementType::Chase);
+        entity.position = Some((1, 1));
+        entity.faction = Some(Faction::Monster);
         let mut w = load_one("bleeds", entity);
         assert_eq!(w.query::<&Blood>().iter(&w).count(), 1);
     }

@@ -102,7 +102,7 @@ Its own tests
     lua .claude/skills/play-nihilurk/screen_test.lua
     bash .claude/skills/play-nihilurk/agent/serve_test.sh
 
-`play_test.sh` runs the driver against `cat`, `printf` and `sleep`, so it needs no build. `screen_test.lua` checks the screen reader. `agent/serve_test.sh` runs the socket server over stdio against stand-ins, so it needs no Docker and no socat. None of them runs in CI or in the pre-commit hook.
+`play_test.sh` runs the driver against `cat`, `printf` and `sleep`, so it needs no build. `screen_test.lua` checks the screen reader. `agent/serve_test.sh` runs the socket server over stdio against stand-ins, so it needs no Docker and no socat. CI runs `screen_test.lua` only, and the pre-commit hook runs none of them.
 
 
 See also

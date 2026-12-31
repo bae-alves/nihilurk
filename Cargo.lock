@@ -611,6 +611,8 @@ dependencies = [
  "nihilurk-models",
  "nihilurk-strings",
  "rand",
+ "rustix",
+ "signal-hook",
 ]
 
 [[package]]

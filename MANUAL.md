@@ -54,7 +54,7 @@ Other flags, in any order after the name:
 
 Other roguelikes keep a wizard mode for testing. nihilurk has three environment variables instead. `NIHILURK_SPAWN` drops the things you name around you on every floor, `NIHILURK_LEVEL` makes every floor one kind of special level, and `NIHILURK_MAGICMAP` picks the magic mapping animation. The list is in `docs/reference/cli-and-env.md`.
 
-You may quit and return to one expedition later. Saves are for stopping, not for undoing a death: when an expedition ends, the save is gone. A completed expedition is kept as clear data, so beginning another game after a victory is a choice to enter the dungeon again.
+You may quit and return to one expedition later. Saves are for stopping, not for undoing a death: when an expedition ends, the save is gone. The game also saves on every new floor, so a crash costs you one floor at most. On Linux and macOS, closing the terminal saves too. An expedition begun without a name is called `null`, or `null2`, `null3` and so on when that one is taken. A completed expedition is kept as clear data, so beginning another game after a victory is a choice to enter the dungeon again.
 
 
 Who goes down

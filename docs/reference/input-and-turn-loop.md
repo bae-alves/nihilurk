@@ -27,7 +27,7 @@ If you find yourself wanting a `World` query that decides *where* to go, it belo
 The main loop
 -------------
 
-    engine/src/main.rs, fn main
+    engine/src/main.rs, fn play
 
 ```mermaid
 %%{init: {'theme':'base','themeVariables':{
@@ -71,6 +71,8 @@ flowchart LR
   * **Monster blows resolve after `ai`.** `ai` fills `AttackQueue` and `combat_system` drains it, dropping a blow whose two sides no longer touch.
   * **`ability_system` runs late**, so a passive that moves the player lands before their next turn, with a visibility pass and a render left to show it.
   * **`score_turn_system` runs last**, so the combo multiplier pays out on the turn's whole pile of kills.
+
+The loop is `play` in `engine/src/main.rs`. After a turn that changed floors, `autosave` writes the save. An error from any read or draw leaves the loop, and `run` still does the ending or the save before it passes the error on. That is also how the game stops from outside: `term::poll` asks `stop::wait_for_terminal` before every call into crossterm, and it fails after a SIGTERM, a SIGHUP or a closed terminal. **Never call crossterm's `poll` or `read` without it:** once the terminal is gone, crossterm loops on end-of-file and does not return.
 
 A refusal (not on the stairs, cursed gear, a blocked charge) is logged at the key and spends nothing.
 

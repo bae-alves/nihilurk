@@ -679,6 +679,11 @@ pub fn name_is_a_device(name: &str) -> String {
     format!("nihilurk: '{name}' is a reserved device name on Windows, so it cannot be a name.")
 }
 
+// TODO: placeholder English; needs a human's pass.
+pub fn name_is_the_leaderboard(name: &str) -> String {
+    format!("nihilurk: '{name}' is where the scores are kept, so it cannot be a name.")
+}
+
 pub fn name_has_control_chars() -> String {
     "nihilurk: a name cannot hold control characters.".to_string()
 }

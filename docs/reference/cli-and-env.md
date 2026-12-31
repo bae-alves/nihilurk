@@ -15,7 +15,7 @@ After `cargo install nihilurk`, run `nihilurk [flags] [name-or-save]` instead. I
 Flags
 -----
 
-In any order. Every flag has a single-dash form; the shorthand ones (`-s`, `-c`, `-ns`, `-nb`, `-nshake`, `-mouse`, `-b`, `-am`, `-scores`) also have a double-dash longhand (`--seed`, `--centered`, `--no-save`, `--no-blood`, `--no-shake`, `--mouse`, `--body`, `--as-monster`, `--leaderboard`), as do `-endless`, `-anim-rate`, `-keymap` and `-content`. Any other argument that starts with `-` is refused, and so is a flag whose value is missing or bad (`-s -5`, `-s abc`, `-anim-rate fast`, `-b` with nothing after it); the message quotes the flag and its value: `invalid argument ARG. Please see -help for more information`. A player name therefore cannot start with `-`.
+In any order. Every flag has a single-dash form; the shorthand ones (`-s`, `-c`, `-ns`, `-nb`, `-nshake`, `-mouse`, `-b`, `-am`, `-scores`) also have a double-dash longhand (`--seed`, `--centered`, `--no-save`, `--no-blood`, `--no-shake`, `--mouse`, `--body`, `--as-monster`, `--leaderboard`), as do `-endless`, `-anim-rate`, `-keymap` and `-content`. Any other argument that starts with `-` is refused, and so is an argument that is not UTF-8, or a flag whose value is missing or bad (`-s -5`, `-s abc`, `-anim-rate fast`, `-b` with nothing after it); the message quotes the flag and its value: `invalid argument ARG. Please see -help for more information`. A player name therefore cannot start with `-`. Every refused command line exits with status 1.
 
 | Flag         | Effect                                                    |
 |--------------|-----------------------------------------------------------|
@@ -160,11 +160,15 @@ The positional argument
 One bare argument, meaning one of two things:
 
   * **A save file**, if it is the path of a file as typed, or names one in the data directory -- as is or with `.sav` appended, matched case-insensitively. The run is loaded, and saves back to that same file.
-  * **A player name**, otherwise. A fresh run starts under that name, saved as `<name>.sav` in the data directory. A name holds at most `NAME_MAX` characters, no control characters (an escape, a tab, a newline) and is not a Windows device name (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`, in any case); anything else is refused with a message and nothing is written. In file names (the save, `morgue/`) every character that is not a letter, digit, `-` or `_` becomes `_`, so `a b` saves as `a_b.sav` and `../x` cannot leave the data directory.
+  * **A player name**, otherwise. A fresh run starts under that name, saved as `<name>.sav` in the data directory. A name holds at most `NAME_MAX` characters, no control characters (an escape, a tab, a newline) and is not a Windows device name (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`, in any case) or `leaderboard`, whose save would land on the leaderboard's file; anything else is refused with a message and nothing is written. In file names (the save, `morgue/`) every character that is not a letter, digit, `-` or `_` becomes `_`, so `a b` saves as `a_b.sav` and `../x` cannot leave the data directory.
 
         cargo run -p nihilurk -- nihilurk          # loads nihilurk.sav from the data directory if it is there
         cargo run -p nihilurk -- ./old.sav         # loads that file, wherever it is
         cargo run -p nihilurk -- bae           # otherwise: a new run as bae
+
+With no argument the run is called `null`, or the first of `null2`, `null3` and so on with no save in the data directory (`unnamed_in` in `engine/src/main.rs`), so it never overwrites another run.
+
+The run is written to its save on every new floor (`autosave`), when the player quits, and, on Linux and macOS, when the game gets a SIGTERM or SIGHUP or its terminal closes (`engine/src/stop.rs`). `-ns` turns all of them off. Windows has no handling for a closed console: the save there is the last new floor's.
 
 If the save is *clear data* -- a won run, which is kept rather than deleted -- the game asks before spending it.
 

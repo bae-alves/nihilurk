@@ -3104,8 +3104,9 @@ mod tests {
         (log, player_pos(&mut w), depth, roll)
     }
 
-    #[test]
-    fn one_seed_and_one_key_list_play_out_the_same_run() {
+    /// Plays each seed twice on the same keys. The tests below share out twenty
+    /// seeds, so they run side by side.
+    fn assert_seeds_replay(seeds: std::ops::Range<u64>) {
         let keys: String = "hjklyubn>. "
             .chars()
             .cycle()
@@ -3113,13 +3114,38 @@ mod tests {
             .map(|(i, c)| if i % 7 == 3 { 'l' } else { c })
             .take(600)
             .collect();
-        for seed in 0..20 {
+        for seed in seeds {
             assert_eq!(
                 run_fingerprint(seed, &keys),
                 run_fingerprint(seed, &keys),
                 "seed {seed}: two plays of the same keys diverged"
             );
         }
+    }
+
+    #[test]
+    fn one_seed_and_one_key_list_play_out_the_same_run_0_to_4() {
+        assert_seeds_replay(0..4);
+    }
+
+    #[test]
+    fn one_seed_and_one_key_list_play_out_the_same_run_4_to_8() {
+        assert_seeds_replay(4..8);
+    }
+
+    #[test]
+    fn one_seed_and_one_key_list_play_out_the_same_run_8_to_12() {
+        assert_seeds_replay(8..12);
+    }
+
+    #[test]
+    fn one_seed_and_one_key_list_play_out_the_same_run_12_to_16() {
+        assert_seeds_replay(12..16);
+    }
+
+    #[test]
+    fn one_seed_and_one_key_list_play_out_the_same_run_16_to_20() {
+        assert_seeds_replay(16..20);
     }
 
     /// A zap resolves against the dungeon the player aimed at, not the one the

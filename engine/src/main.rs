@@ -10,6 +10,7 @@ mod input;
 mod morgue;
 mod ready;
 mod screen;
+mod stop;
 mod term;
 mod update;
 mod view;
@@ -17,8 +18,8 @@ use input::{Event, KeyCode, read};
 use models::*;
 use term::{Term, TerminalGuard};
 
-use bevy_ecs::prelude::{With, World};
-use std::io::{Write, stdout};
+use bevy_ecs::prelude::{Schedule, With, World};
+use std::io::{Write, stderr, stdout};
 use std::path::{Path, PathBuf};
 
 use models::{ChaCha12Rng, SeedableRng};
@@ -164,7 +165,49 @@ fn run_victory_screens(
 /// line stays in the scrollback. Nothing when no dump was written.
 fn print_dump_path(dump: Option<PathBuf>) {
     if let Some(path) = dump {
-        println!("{}", strings::morgue_written(&path.display().to_string()));
+        say(
+            &mut stdout(),
+            &strings::morgue_written(&path.display().to_string()),
+        );
+    }
+}
+
+/// Prints a line as the game ends. The terminal may be gone by then, and
+/// `println!` would panic.
+fn say(out: &mut impl Write, line: &str) {
+    let _ = writeln!(out, "{line}");
+}
+
+/// Refuses the command line: says why and exits with a failure, before the
+/// terminal is touched.
+fn refuse(why: &str) -> ! {
+    eprintln!("{why}");
+    std::process::exit(1);
+}
+
+/// The name a run started without one plays under: `null`, or `null2`, `null3`
+/// and so on past the saves already in `data`, so it never lands on one.
+fn unnamed_in(data: &Path) -> String {
+    let taken = |name: &String| find_case_insensitive(&save_path_in(data, name)).is_some();
+    std::iter::once("null".to_string())
+        .chain((2u64..).map(|n| format!("null{n}")))
+        .find(|name| !taken(name))
+        .expect("the names never run out")
+}
+
+/// Saves to `path` when the turn just played changed floors: `floors_before` is
+/// [`FloorChanges::count`] from before it. A crash then costs one floor at
+/// most. A run that turn ended is left to its ending. A save that fails is said
+/// in the log, and play goes on.
+fn autosave(world: &mut World, path: &Path, floors_before: u32) {
+    let ending = world.resource::<Ending>();
+    let over = ending.player_dead || ending.player_won;
+    if over || world.resource::<FloorChanges>().count == floors_before {
+        return;
+    }
+    if let Err(e) = models::save_game(world, path) {
+        let line = strings::failed_to_save_game(&e.to_string());
+        world.resource_mut::<GameLog>().add(line);
     }
 }
 
@@ -201,14 +244,13 @@ fn finish_listing(result: std::io::Result<()>) -> std::io::Result<()> {
 /// other I/O error passes through untouched.
 fn refuse_save(e: std::io::Error) -> std::io::Error {
     if e.kind() == std::io::ErrorKind::InvalidData {
-        eprintln!("{}", strings::invalid_save());
-        std::process::exit(1);
+        refuse(strings::invalid_save());
     }
     e
 }
 
 /// Prints the short command-line guide without entering the alternate screen.
-/// The full reference lives in the installed `nihilurk(6)` manual.
+/// The full reference is `docs/reference/cli-and-env.md`.
 fn print_help(out: &mut impl Write) -> std::io::Result<()> {
     writeln!(out, "{}", strings::help_text())
 }
@@ -322,7 +364,7 @@ fn canonical_flag(arg: &str) -> &str {
 
 #[cfg(test)]
 mod tests {
-    use super::{body_named, dropped_mode_flags, find_save};
+    use super::*;
 
     fn data_dir(tag: &str) -> std::path::PathBuf {
         let dir =
@@ -389,6 +431,76 @@ mod tests {
     }
 
     #[test]
+    fn a_run_without_a_name_never_lands_on_a_save() {
+        let data = data_dir("unnamed");
+        for name in ["null", "null2", "null3"] {
+            assert_eq!(unnamed_in(&data), name);
+            std::fs::write(save_path_in(&data, name), b"").unwrap();
+        }
+        std::fs::remove_file(save_path_in(&data, "null2")).unwrap();
+        assert_eq!(unnamed_in(&data), "null2");
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    /// A run on its first floor.
+    fn fresh_run() -> World {
+        let mut w = World::new();
+        w.insert_resource(models::GameRng(ChaCha12Rng::seed_from_u64(1)));
+        w.insert_resource(models::RngSeed(1));
+        w.init_resource::<GameLog>();
+        w.init_resource::<Ending>();
+        w.insert_resource(PlayerName { what: "BAE".into() });
+        models::initialize_world(&mut w);
+        w
+    }
+
+    #[test]
+    fn a_new_floor_is_saved_and_a_turn_on_the_same_one_is_not() {
+        let data = data_dir("autosave");
+        let path = data.join("bae.sav");
+        let mut w = fresh_run();
+
+        autosave(&mut w, &path, 0);
+        assert!(!path.exists());
+
+        w.resource_mut::<FloorChanges>().count = 1;
+        autosave(&mut w, &path, 0);
+        let mut loaded = fresh_run();
+        models::load_game(&mut loaded, &path).unwrap();
+        assert_eq!(loaded.resource::<FloorChanges>().count, 1);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    /// A save written here would bring the dead back.
+    #[test]
+    fn a_run_that_ended_on_the_stairs_is_not_saved() {
+        let data = data_dir("autosave-over");
+        let path = data.join("bae.sav");
+        for (player_dead, player_won) in [(true, false), (false, true)] {
+            let mut w = fresh_run();
+            w.resource_mut::<FloorChanges>().count = 1;
+            let mut ending = w.resource_mut::<Ending>();
+            ending.player_dead = player_dead;
+            ending.player_won = player_won;
+            autosave(&mut w, &path, 0);
+            assert!(!path.exists());
+        }
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
+    fn an_autosave_that_fails_says_so_and_play_goes_on() {
+        let data = data_dir("autosave-fails");
+        let mut w = fresh_run();
+        w.resource_mut::<FloorChanges>().count = 1;
+        let before = w.resource::<GameLog>().unread.len();
+        std::fs::write(data.join("file"), b"").unwrap();
+        autosave(&mut w, &data.join("file").join("bae.sav"), 0);
+        assert_eq!(w.resource::<GameLog>().unread.len(), before + 1);
+        let _ = std::fs::remove_dir_all(&data);
+    }
+
+    #[test]
     fn a_typed_path_loads_as_typed() {
         let data = data_dir("typed");
         let elsewhere = data_dir("elsewhere").join("old.sav");
@@ -409,11 +521,82 @@ fn flag_with_value(flag: &str, value: Option<&String>) -> String {
     }
 }
 
-/// Parses the command line, builds the world, then runs the read-act-render
-/// loop until the run ends. Prints the ending screens and writes the save or
-/// leaderboard entry on the way out.
+/// The read-act-render loop: until the run ends, the player quits, or the
+/// terminal fails or closes, which is the `Err`. Every new floor is saved to
+/// `save_path`, when there is one.
+fn play(
+    world: &mut World,
+    schedule: &mut Schedule,
+    term: &mut Term,
+    screen: &mut view::Screen,
+    save_path: Option<&Path>,
+) -> std::io::Result<()> {
+    while world.resource::<models::GameState>().is_running {
+        let floors_before = world.resource::<FloorChanges>().count;
+        let fast_moving = world.resource::<FastMove>().active;
+        if fast_moving {
+            update::fast_move_run(world, schedule)?;
+        }
+        if !fast_moving {
+            let turn_taken = player_step(world)?;
+
+            if turn_taken {
+                schedule.run(world);
+            }
+        }
+
+        if let Some(path) = save_path {
+            autosave(world, path, floors_before);
+        }
+
+        view::play_particles(world, term, screen)?;
+
+        view::play_magic_map(world, term, screen)?;
+
+        view::render(world, term, screen)?;
+
+        view::play_shake(world, term, screen)?;
+
+        if world.resource::<AutoExplore>().active {
+            std::thread::sleep(std::time::Duration::from_millis(
+                constants::timing::AUTOEXPLORE_STEP_MS,
+            ));
+        }
+
+        if models::player_incapacitated(world) {
+            std::thread::sleep(std::time::Duration::from_millis(
+                constants::timing::INCAPACITATED_PAUSE_MS,
+            ));
+        }
+
+        if world.resource::<Ending>().player_dead || world.resource::<Ending>().player_won {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// Runs the game. Being told to stop from outside is not a failure: by the time
+/// [`run`] is back, the run is saved.
 fn main() -> std::io::Result<()> {
-    let raw_args: Vec<String> = std::env::args().collect();
+    match run() {
+        Err(_) if stop::requested() => Ok(()),
+        other => other,
+    }
+}
+
+/// Parses the command line, builds the world, then [`play`]s it. Prints the
+/// ending screens and writes the save or leaderboard entry on the way out,
+/// whether the loop ended well or on an error.
+fn run() -> std::io::Result<()> {
+    let raw_args: Vec<String> = std::env::args_os()
+        .map(|arg| {
+            arg.into_string().unwrap_or_else(|arg| {
+                let shown = models::strip_control_chars(&arg.to_string_lossy());
+                refuse(&strings::invalid_argument(&shown))
+            })
+        })
+        .collect();
     let args: Vec<String> = raw_args
         .iter()
         .map(|a| models::strip_control_chars(a))
@@ -442,7 +625,7 @@ fn main() -> std::io::Result<()> {
     let mut unknown_body: Option<(String, &str)> = None;
     let mut body_arg: Option<String> = None;
     let mut conflicting_bodies: Option<(String, String)> = None;
-    let mut player_name = "null".to_string();
+    let mut player_name = String::new();
     let mut positional: Option<String> = None;
     let mut anim_rate: f32 = 1.0;
     let mut keymap_path: Option<PathBuf> = None;
@@ -537,13 +720,11 @@ fn main() -> std::io::Result<()> {
     }
 
     if let Some(arg) = invalid_argument {
-        eprintln!("{}", strings::invalid_argument(&arg));
-        return Ok(());
+        refuse(&strings::invalid_argument(&arg));
     }
 
     if fast && endless {
-        eprintln!("{}", strings::fast_and_endless());
-        return Ok(());
+        refuse(&strings::fast_and_endless());
     }
 
     if list_content {
@@ -571,21 +752,18 @@ fn main() -> std::io::Result<()> {
     }
 
     if let Some((first_flag, second)) = conflicting_bodies {
-        eprintln!("{}", strings::conflicting_bodies(&first_flag, &second));
-        return Ok(());
+        refuse(&strings::conflicting_bodies(&first_flag, &second));
     }
 
     if let Some((name, flag)) = unknown_body {
-        match flag {
-            "-b" => eprintln!("{}", strings::no_such_body(&name)),
-            _ => eprintln!("{}", strings::no_such_monster(&name)),
-        }
-        return Ok(());
+        refuse(&match flag {
+            "-b" => strings::no_such_body(&name),
+            _ => strings::no_such_monster(&name),
+        });
     }
 
     if let Some(stray) = stray_positional {
-        eprintln!("{}", strings::stray_positional(&stray));
-        return Ok(());
+        refuse(&strings::stray_positional(&stray));
     }
 
     let data_dir = models::data_dir();
@@ -595,12 +773,12 @@ fn main() -> std::io::Result<()> {
     };
     let keymap = match keymap {
         Ok(keymap) => keymap,
-        Err(err) => {
-            eprintln!("{}", strings::keymap_error(&err));
-            return Ok(());
-        }
+        Err(err) => refuse(&strings::keymap_error(&err)),
     };
     let mut load_path: Option<(PathBuf, String)> = None;
+    if positional.is_none() {
+        player_name = unnamed_in(&data_dir);
+    }
     if let Some(arg) = positional {
         match find_save(&arg, &data_dir) {
             Some(found) => load_path = Some((found, arg)),
@@ -610,16 +788,16 @@ fn main() -> std::io::Result<()> {
                     .filter(|r| models::strip_control_chars(r) == arg);
                 match models::name_fault(typed.unwrap_or(&arg)) {
                     Some(models::NameFault::TooLong) => {
-                        eprintln!("{}", strings::name_too_long(&arg, models::NAME_MAX));
-                        return Ok(());
+                        refuse(&strings::name_too_long(&arg, models::NAME_MAX));
                     }
                     Some(models::NameFault::Reserved) => {
-                        eprintln!("{}", strings::name_is_a_device(&arg));
-                        return Ok(());
+                        refuse(&strings::name_is_a_device(&arg));
+                    }
+                    Some(models::NameFault::Leaderboard) => {
+                        refuse(&strings::name_is_the_leaderboard(&arg));
                     }
                     Some(models::NameFault::ControlChar) => {
-                        eprintln!("{}", strings::name_has_control_chars());
-                        return Ok(());
+                        refuse(&strings::name_has_control_chars());
                     }
                     None => {
                         match body_named(&arg, body_arg.as_deref()) {
@@ -628,8 +806,7 @@ fn main() -> std::io::Result<()> {
                             }
                             Ok(None) => {}
                             Err(flag) => {
-                                eprintln!("{}", strings::conflicting_bodies(&flag, &arg));
-                                return Ok(());
+                                refuse(&strings::conflicting_bodies(&flag, &arg));
                             }
                         }
                         player_name = arg;
@@ -655,8 +832,7 @@ fn main() -> std::io::Result<()> {
 
     if let Some((body, flag)) = body {
         if load_path.is_some() {
-            eprintln!("{}", strings::body_conflicts_with_load(flag, body.name()));
-            return Ok(());
+            refuse(&strings::body_conflicts_with_load(flag, body.name()));
         }
     }
 
@@ -670,6 +846,7 @@ fn main() -> std::io::Result<()> {
     }
 
     term::install_panic_hook();
+    stop::listen()?;
 
     let guard = TerminalGuard::new(mouse)?;
     let mut term = Term::new(centered_mode);
@@ -715,7 +892,6 @@ fn main() -> std::io::Result<()> {
     world.init_resource::<UseQueue>();
     world.init_resource::<ThrowQueue>();
     world.init_resource::<SpellQueue>();
-    world.init_resource::<PlayerActionQueue>();
     world.init_resource::<PlayerActionQueue>();
     world.init_resource::<PlayerTempo>();
     world.init_resource::<ExtraMonsterRound>();
@@ -769,59 +945,33 @@ fn main() -> std::io::Result<()> {
         load_path.unwrap_or_else(|| (save_path_in(&data_dir, &name), name));
     let shown_path = save_path.display().to_string();
 
-    while world.resource::<models::GameState>().is_running {
-        let fast_moving = world.resource::<FastMove>().active;
-        if fast_moving {
-            update::fast_move_run(&mut world, &mut schedule)?;
-        }
-        if !fast_moving {
-            let turn_taken = player_step(&mut world)?;
-
-            if turn_taken {
-                schedule.run(&mut world);
-            }
-        }
-
-        view::play_particles(&mut world, &mut term, &mut screen)?;
-
-        view::play_magic_map(&mut world, &mut term, &mut screen)?;
-
-        view::render(&mut world, &mut term, &mut screen)?;
-
-        view::play_shake(&mut world, &mut term, &mut screen)?;
-
-        if world.resource::<AutoExplore>().active {
-            std::thread::sleep(std::time::Duration::from_millis(
-                constants::timing::AUTOEXPLORE_STEP_MS,
-            ));
-        }
-
-        if models::player_incapacitated(&mut world) {
-            std::thread::sleep(std::time::Duration::from_millis(
-                constants::timing::INCAPACITATED_PAUSE_MS,
-            ));
-        }
-
-        if world.resource::<Ending>().player_dead || world.resource::<Ending>().player_won {
-            break;
-        }
-    }
+    let autosave_path = (!no_save).then_some(save_path.as_path());
+    let played = play(
+        &mut world,
+        &mut schedule,
+        &mut term,
+        &mut screen,
+        autosave_path,
+    );
 
     if world.resource::<Ending>().player_won {
-        let dump = run_victory_screens(&mut world, &mut term, &mut screen)?;
+        let dump = run_victory_screens(&mut world, &mut term, &mut screen);
         if no_save {
             drop(guard);
-            print_dump_path(dump);
-            println!("{}", strings::clear_data_not_saved());
+            print_dump_path(dump?);
+            say(&mut stdout(), strings::clear_data_not_saved());
             return Ok(());
         }
         let save_result = models::save_game(&mut world, &save_path);
         drop(guard);
-        print_dump_path(dump);
         match save_result {
-            Ok(()) => println!("{}", strings::clear_data_saved(&shown_path)),
-            Err(e) => eprintln!("{}", strings::failed_to_save_clear_data(&e.to_string())),
+            Ok(()) => say(&mut stdout(), &strings::clear_data_saved(&shown_path)),
+            Err(e) => say(
+                &mut stderr(),
+                &strings::failed_to_save_clear_data(&e.to_string()),
+            ),
         }
+        print_dump_path(dump?);
         return Ok(());
     }
 
@@ -834,15 +984,15 @@ fn main() -> std::io::Result<()> {
 
     if no_save {
         drop(guard);
-        println!("{}", strings::game_not_saved());
-        return Ok(());
+        say(&mut stdout(), strings::game_not_saved());
+        return played;
     }
     let save_result = models::save_game(&mut world, &save_path);
     drop(guard);
     match save_result {
-        Ok(()) => println!("{}", strings::game_saved(&shown_path, &resume_as)),
-        Err(e) => eprintln!("{}", strings::failed_to_save_game(&e.to_string())),
+        Ok(()) => say(&mut stdout(), &strings::game_saved(&shown_path, &resume_as)),
+        Err(e) => say(&mut stderr(), &strings::failed_to_save_game(&e.to_string())),
     }
 
-    Ok(())
+    played
 }

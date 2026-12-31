@@ -76,7 +76,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
 
-  # Publishes the four crates with crates.io Trusted Publishing: the job trades
+  # Publishes the three crates with crates.io Trusted Publishing: the job trades
   # GitHub's OIDC token for a short-lived publish token, so no secret is
   # stored. Set up once per crate on crates.io (repo bae-alves/nihilurk,
   # workflow release.yml). docs/how-to/cut-a-release.md has the steps.
@@ -111,7 +111,7 @@ jobs:
 
   # `gh workflow run release.yml` runs only this job. It asks crates.io for a
   # publish token and throws it away. That proves crates.io accepts this
-  # repository and this workflow file. It does not prove all four crates are
+  # repository and this workflow file. It does not prove all three crates are
   # set up: the token's scope is not reported, so check each crate's settings
   # on crates.io once. Nothing is published.
   rehearsal:

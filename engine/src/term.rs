@@ -174,7 +174,30 @@ fn grid_cell(column: u16, row: u16, offset: (u16, u16)) -> Option<(u16, u16)> {
     Some((column.checked_sub(offset.0)?, row.checked_sub(offset.1)?))
 }
 
+/// The longest one look at the terminal lasts, so a signal that lands just
+/// before the look is not left waiting for the next key.
+const LOOK: Duration = Duration::from_millis(250);
+
 /// Whether the terminal has an event for [`read`], waiting up to `wait` for one.
+/// Fails once the game is told to stop (see [`crate::stop`]).
+#[cfg(unix)]
+pub fn poll(wait: Duration) -> std::io::Result<bool> {
+    let started = std::time::Instant::now();
+    loop {
+        crate::stop::wait_for_terminal(Duration::ZERO)?;
+        if ct::poll(Duration::ZERO)? {
+            return Ok(true);
+        }
+        let left = wait.saturating_sub(started.elapsed());
+        if left.is_zero() {
+            return Ok(false);
+        }
+        crate::stop::wait_for_terminal(left.min(LOOK))?;
+    }
+}
+
+/// Whether the terminal has an event for [`read`], waiting up to `wait` for one.
+#[cfg(not(unix))]
 pub fn poll(wait: Duration) -> std::io::Result<bool> {
     ct::poll(wait)
 }
@@ -182,6 +205,7 @@ pub fn poll(wait: Duration) -> std::io::Result<bool> {
 /// The next terminal event, waiting for it if need be. `None` for one the game
 /// does not act on.
 pub fn read() -> std::io::Result<Option<Event>> {
+    while !poll(LOOK)? {}
     Ok(translate(ct::read()?))
 }
 

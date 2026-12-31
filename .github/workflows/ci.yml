@@ -24,11 +24,35 @@ jobs:
       - name: the hooks and the release script still work
         run: |
           lua5.4 .githooks/no_python_test.lua
+          lua5.4 .githooks/no_body_comments_test.lua
           lua5.4 .githooks/tag_english_placeholders_test.lua
           lua5.4 .claude/hooks/rustfmt_test.lua
+          lua5.4 .claude/skills/play-nihilurk/screen_test.lua
           lua5.4 release/bump_test.lua
           lua5.4 site/build_test.lua
       - run: cargo test --locked --workspace
+
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --all --check
+      # A new stable Rust can bring a new lint and fail this with no change
+      # here. Fix the lint, or allow it in Cargo.toml.
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  # Does the game still build on the oldest Rust it promises? The version is
+  # read from engine/Cargo.toml, and RUSTUP_TOOLCHAIN wins over
+  # rust-toolchain.toml.
+  oldest-rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          version="$(sed -n 's/^rust-version = "\(.*\)"/\1/p' engine/Cargo.toml)"
+          rustup toolchain install "$version" --profile minimal
+          RUSTUP_TOOLCHAIN="$version" cargo check --locked --workspace
 
   # Does the game build, pass its tests and start on Windows and macOS? This
   # does not replace a human at a real console: it cannot see rendering or key

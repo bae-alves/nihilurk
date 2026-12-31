@@ -26,3 +26,8 @@ strings = { package = "nihilurk-strings", path = "../strings", version = "1.0.0"
 crossterm = "0.29.0"
 bevy_ecs = "0.12"
 rand = "0.8"
+
+# Both are already in the graph: crossterm pulls them in.
+[target.'cfg(unix)'.dependencies]
+signal-hook = { version = "0.3", default-features = false }
+rustix = { version = "1", default-features = false, features = ["std", "event"] }

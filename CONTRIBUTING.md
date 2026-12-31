@@ -89,7 +89,7 @@ how to add a row. Inside a body, name the thing better or split the function.
 
 The pre-commit hook refuses a staged body comment and names the file and line
 (`.githooks/no_body_comments.lua`). It reads Rust as `cargo fmt` writes it, so
-run that first; plain Rust needs nothing else from you. CI does not check this
+run that first; CI fails on unformatted code and on clippy warnings. CI does not check this
 one, so a clone without the hook can break it, and review catches that.
 
 
