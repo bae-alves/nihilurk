@@ -383,6 +383,40 @@ mod tests {
         assert_eq!(format_timestamp(1_735_689_540), "2024-12-31 23:59");
     }
 
+    /// Every day of a whole 400-year cycle, checked against a calendar turned
+    /// one page at a time.
+    #[test]
+    fn every_day_follows_the_one_before_it() {
+        let (mut year, mut month, mut day) = (1970, 1, 1);
+        for days in 0..146_097 {
+            assert_eq!(civil_from_days(days), (year, month, day));
+            let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+            let length = match month {
+                2 => 28 + u32::from(leap),
+                4 | 6 | 9 | 11 => 30,
+                _ => 31,
+            };
+            (year, month, day) = match (month, day) {
+                (12, 31) => (year + 1, 1, 1),
+                (_, d) if d == length => (year, month + 1, 1),
+                (_, d) => (year, month, d + 1),
+            };
+        }
+    }
+
+    #[test]
+    fn a_run_is_stamped_with_the_time_it_ended() {
+        let clock = || {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_secs()
+        };
+        let before = clock();
+        let stamp = now_epoch_secs();
+        assert!((before..=clock()).contains(&stamp));
+    }
+
     #[test]
     fn a_file_stamp_sorts_by_time_and_keeps_the_seconds() {
         assert_eq!(file_stamp(0), "19700101-000000");

@@ -186,6 +186,14 @@ fn a_tempo_shift_reports_what_it_did_from_every_starting_point() {
                         assert!(after.rate() <= before.rate(), "slowness hurried somebody");
                     }
                     assert_eq!(said(&w), [shift_line(faster, is_player, before, after)]);
+                    let overflowed = faster && after.rate() < before.rate();
+                    let paint = match (is_player, faster && !overflowed) {
+                        (true, true) => LogCategory::Haste,
+                        (true, false) => LogCategory::Slowed,
+                        (false, _) => LogCategory::Plain,
+                    };
+                    let news = w.resource::<GameLog>().unread.last().unwrap();
+                    assert!(news.category == paint, "{}", news.text);
                 }
             }
         }

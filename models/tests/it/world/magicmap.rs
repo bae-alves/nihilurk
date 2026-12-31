@@ -129,3 +129,68 @@ fn a_reveal_plays_only_where_there_is_one_and_into_whatever_memory_there_is() {
     let memory = &w.get::<Viewshed>(p).unwrap().revealed_tiles;
     assert_eq!(memory.count_ones(..), MAP_TILE_COUNT);
 }
+
+/// The tiles each frame of a sweep adds, for a reader standing at `hero`.
+fn frames_of(hero: (u16, u16), style: MagicMapStyle) -> Vec<Vec<(u16, u16)>> {
+    use crate::common::arena;
+    let mut w = arena::arena(1);
+    let you = arena::hero(&mut w, arena::at(hero.0, hero.1));
+    w.init_resource::<MagicMapReveal>();
+    w.resource_mut::<MagicMapReveal>().start(hero, style);
+    let mut known = w.get::<Viewshed>(you).unwrap().revealed_tiles.clone();
+    let mut frames = Vec::new();
+    while magic_map_reveal_step(&mut w) {
+        let now = w.get::<Viewshed>(you).unwrap().revealed_tiles.clone();
+        frames.push(
+            now.difference(&known)
+                .map(|i| (i as u16 % MAP_WIDTH, i as u16 / MAP_WIDTH))
+                .collect(),
+        );
+        known = now;
+    }
+    frames
+}
+
+/// The blast grows as a circle at one even pace, from the reader's own tile to
+/// the farthest corner, in as many frames wherever it is read.
+#[test]
+fn an_exploding_map_grows_evenly_from_its_reader() {
+    let readers = [
+        (0, 0),
+        (MAP_WIDTH - 1, MAP_HEIGHT - 1),
+        (MAP_WIDTH / 2, MAP_HEIGHT / 2),
+        (7, MAP_HEIGHT - 3),
+        (MAP_WIDTH - 5, 2),
+    ];
+    let mut lengths = std::collections::HashSet::new();
+    for hero in readers {
+        let away = |(x, y): (u16, u16)| {
+            (f32::from(x) - f32::from(hero.0)).hypot(f32::from(y) - f32::from(hero.1))
+        };
+        let frames = frames_of(hero, MagicMapStyle::Explode);
+        assert!(frames[0].contains(&hero));
+        let farthest = frames
+            .iter()
+            .flatten()
+            .map(|&t| away(t))
+            .fold(0.0, f32::max);
+        let pace = farthest / (frames.len() - 1) as f32;
+        for (i, frame) in frames.iter().enumerate() {
+            for &tile in frame {
+                let early = (away(tile) / pace - i as f32).abs();
+                assert!(early <= 0.501, "{tile:?} in frame {i}, read at {hero:?}");
+            }
+        }
+        lengths.insert(frames.len());
+    }
+    assert_eq!(lengths.len(), 1, "{lengths:?}");
+}
+
+#[test]
+fn a_rolled_style_can_be_any_of_them() {
+    let mut rng = ChaCha12Rng::seed_from_u64(1);
+    let rolled: Vec<MagicMapStyle> = (0..60).map(|_| MagicMapStyle::roll(&mut rng)).collect();
+    for style in MagicMapStyle::ALL {
+        assert!(rolled.contains(&style), "{style:?} never came up");
+    }
+}

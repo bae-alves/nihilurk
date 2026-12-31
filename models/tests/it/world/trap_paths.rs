@@ -633,3 +633,209 @@ fn nobody_is_held_in_a_world_with_no_player() {
     assert!(player_held_by(&mut w, Grant::of::<Pinned>()));
     assert!(!player_incapacitated(&mut w));
 }
+
+/// What the victim lost to `name` going off under it on floor `depth`, over
+/// enough tries to see every roll: HP, then power.
+fn toll(name: &str, depth: u8) -> (HashSet<i32>, HashSet<i32>) {
+    let (mut wounds, mut drains) = (HashSet::new(), HashSet::new());
+    for seed in 0..60 {
+        let mut w = arena(seed);
+        w.insert_resource(Depth { what: depth });
+        let you = hero(&mut w, HERE);
+        w.get_mut::<Fighter>(you).unwrap().power = 20;
+        let trap = lay(&mut w, name, HERE);
+        spring_trap(&mut w, trap, you);
+        let f = w.get::<Fighter>(you).unwrap();
+        wounds.insert(f.max_hp - f.hp);
+        drains.insert(20 - f.power);
+    }
+    (wounds, drains)
+}
+
+/// Each damage tier adds its step to the arrow's bite and to the dart's
+/// poison, and to nothing else.
+#[test]
+fn a_shooting_trap_grows_by_one_step_a_tier() {
+    use models::constants::traps::*;
+    let depths = [
+        1,
+        TRAP_DAMAGE_TIER_LAST_DEPTH[0] + 1,
+        TRAP_DAMAGE_TIER_LAST_DEPTH[1] + 1,
+    ];
+    for (tier, depth) in (0..).zip(depths) {
+        let (wounds, drains) = toll("arrow trap", depth);
+        let extra = ARROW_DAMAGE_BONUS + tier * ARROW_DAMAGE_PER_TIER;
+        let rolls = ARROW_DAMAGE_DICE..=ARROW_DAMAGE_DICE * ARROW_DAMAGE_SIDES;
+        assert_eq!(wounds, rolls.map(|r| r + extra).collect(), "floor {depth}");
+        assert_eq!(drains, HashSet::from([0]), "floor {depth}");
+
+        let (wounds, drains) = toll("dart trap", depth);
+        let rolls = DART_DAMAGE_DICE..=DART_DAMAGE_DICE * DART_DAMAGE_SIDES;
+        assert_eq!(wounds, rolls.collect(), "floor {depth}");
+        let drain = DART_POWER_DRAIN_BASE + tier * DART_POWER_DRAIN_PER_TIER;
+        assert_eq!(drains, HashSet::from([drain]), "floor {depth}");
+    }
+}
+
+/// A watcher reads how a monster's brush with a missile went, hit or miss.
+/// With nobody watching, nothing is said.
+#[test]
+fn a_witness_reads_how_a_shot_at_a_monster_went() {
+    for name in ["arrow trap", "dart trap"] {
+        for turned in [true, false] {
+            for watched in [true, false] {
+                let mut w = arena(2);
+                hero(&mut w, ELSEWHERE);
+                let beast = creature(&mut w, HERE);
+                plated(&mut w, beast, if turned { 99 } else { 0 });
+                if watched {
+                    sees(&mut w, &[HERE]);
+                }
+                let trap = lay(&mut w, name, HERE);
+                spring_trap(&mut w, trap, beast);
+
+                let who = strings::the("creature");
+                let f = w.get::<Fighter>(beast).unwrap();
+                let lost = f.max_hp - f.hp;
+                let line = match (name, turned) {
+                    ("arrow trap", true) => strings::arrow_whistles_past(&who),
+                    ("arrow trap", false) => strings::arrow_plinks(&who, lost),
+                    (_, true) => strings::dart_glances_off(&who),
+                    (_, false) => strings::dart_pricks(&who, lost),
+                };
+                assert_eq!(heard(&w, &line), watched, "{name}: {:?}", said(&w));
+            }
+        }
+    }
+}
+
+/// The missile comes in along a row or a column, a tile at a time, and ends on
+/// the plate. It can come from any of the four sides, and a wound sparks.
+#[test]
+fn a_missile_flies_straight_in_from_any_side() {
+    let mut sides = HashSet::new();
+    for seed in 0..40 {
+        let mut w = stage(true, seed);
+        hero(&mut w, ELSEWHERE);
+        let beast = creature(&mut w, HERE);
+        sees(&mut w, &[HERE]);
+        let trap = lay(&mut w, "arrow trap", HERE);
+        spring_trap(&mut w, trap, beast);
+
+        let path: Vec<Position> = motes(&w, 1).into_iter().map(|(p, _)| p).collect();
+        assert!(path.len() > 2, "seed {seed}: no flight");
+        assert_eq!(*path.last().unwrap(), HERE);
+        let step = |p: &[Position]| {
+            (
+                i32::from(p[1].x) - i32::from(p[0].x),
+                i32::from(p[1].y) - i32::from(p[0].y),
+            )
+        };
+        let side = step(&path[..2]);
+        assert_eq!(side.0.abs() + side.1.abs(), 1, "{path:?}");
+        assert!(path.windows(2).all(|p| step(p) == side), "{path:?}");
+        sides.insert(side);
+
+        let sparks: Vec<Position> = motes(&w, 4).into_iter().map(|(p, _)| p).collect();
+        assert_eq!(sparks, [HERE], "seed {seed}");
+    }
+    assert_eq!(sides.len(), 4);
+}
+
+/// The mechanism shows itself only when somebody stands on it. A burst that
+/// works the trap on a crowd beside the plate shows the burst alone.
+#[test]
+fn a_shot_trap_shoots_no_missile_at_an_empty_plate() {
+    let mut w = stage(true, 1);
+    hero(&mut w, at(21, 10));
+    creature(&mut w, at(19, 10));
+    let trap = lay(&mut w, "arrow trap", HERE);
+    assert!(detonate_trap(&mut w, trap, None));
+    assert!(motes(&w, 1).is_empty());
+}
+
+/// A burst opens at its centre and rolls out over the open tiles in reach.
+#[test]
+fn a_burst_ripples_out_from_its_centre() {
+    for center in [HERE, at(0, 0), at(MAP_WIDTH - 1, MAP_HEIGHT - 1)] {
+        let mut w = stage(true, 1);
+        hero(&mut w, at(40, 10));
+        set_tile(&mut w, at(21, 11), TileType::Wall);
+        assert!(set_off(&mut w, Source::Trap, center));
+        let reach = models::constants::traps::TRICK_SHOT_RADIUS as u16;
+        let open = open_within(&w, center, reach);
+        assert_ripples_out(&motes(&w, 5), center, &open);
+    }
+}
+
+/// Only the ULTIMATE TRICK SHOT leaves smoke hanging behind its flames.
+#[test]
+fn only_an_ultimate_burst_billows() {
+    for (source, billows) in [(Source::Trap, false), (Source::Relic, true)] {
+        let mut w = stage(true, 1);
+        hero(&mut w, ELSEWHERE);
+        assert!(set_off(&mut w, source, HERE));
+        assert_eq!(!motes(&w, 3).is_empty(), billows, "{source:?}");
+    }
+}
+
+/// Fire doubles a cube's reach: the last tile inside is caught and the next
+/// one is not.
+#[test]
+fn a_scorched_cube_reaches_twice_as_far_and_no_farther() {
+    let reach = 2 * models::constants::traps::TRICK_SHOT_RADIUS as u16;
+    for (off, caught) in [(reach - 1, true), (reach, true), (reach + 1, false)] {
+        let mut w = arena(1);
+        hero(&mut w, ELSEWHERE);
+        let beast = creature(&mut w, at(HERE.x + off, HERE.y));
+        let cube = w.spawn((IceCube, HERE)).id();
+        assert!(scorch_ice_cube(&mut w, cube, None));
+        assert_eq!(hp(&w, beast) < 100, caught, "{off} tiles off");
+    }
+}
+
+/// The tombstone is the player's: a monster a burst kills writes nothing on
+/// it, and a player who is already dead keeps the cause they died of.
+#[test]
+fn a_burst_writes_an_epitaph_only_for_the_player_it_kills() {
+    let mut w = arena(1);
+    hero(&mut w, ELSEWHERE);
+    let beast = creature(&mut w, HERE);
+    w.get_mut::<Fighter>(beast).unwrap().hp = 1;
+    assert!(set_off(&mut w, Source::Trap, HERE));
+    assert!(w.get_entity(beast).is_none());
+    assert_eq!(w.resource::<Ending>().cause, Ending::default().cause);
+
+    let mut w = arena(1);
+    let you = hero(&mut w, HERE);
+    w.get_mut::<Fighter>(you).unwrap().hp = 0;
+    let mut ending = w.resource_mut::<Ending>();
+    ending.player_dead = true;
+    ending.cause = "old age".into();
+    assert!(set_off(&mut w, Source::Trap, HERE));
+    assert_eq!(w.resource::<Ending>().cause, "old age");
+}
+
+/// Living jaws tear a leg the way iron ones do, and say so in other words.
+#[test]
+fn thrashing_costs_blood_whatever_has_your_leg() {
+    use models::constants::traps::BEAR_TRAP_THRASH_DAMAGE;
+    let holds: [(fn(&mut World, Entity), &str); 2] = [
+        (bear_trap_thrash, strings::bear_trap_thrash()),
+        (clamped_thrash, strings::clamped_thrash()),
+    ];
+    for (thrash, line) in holds {
+        let mut w = arena(1);
+        let you = hero(&mut w, HERE);
+        thrash(&mut w, you);
+        assert_eq!(hp(&w, you), 100 - BEAR_TRAP_THRASH_DAMAGE);
+        assert_eq!(said(&w), [line]);
+    }
+}
+
+#[test]
+fn a_trap_takes_the_article_its_shown_name_needs() {
+    for row in FIXTURE_TRAPS {
+        assert_eq!(row.display_article(), article_for(row.display_name()));
+    }
+}

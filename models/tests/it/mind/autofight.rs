@@ -358,3 +358,99 @@ fn a_shot_is_clear_from_a_shooter_to_a_placed_target() {
         }
     }
 }
+
+/// In reach means one tile off on both axes. A nearly dead foe two tiles off
+/// never draws you away from a healthy one beside you, on any side.
+#[test]
+fn only_a_foe_within_one_tile_counts_as_beside_you() {
+    use crate::common::arena;
+    for (dx, dy) in DIRS {
+        for (fx, fy) in DIRS {
+            let mut w = arena::arena(1);
+            arena::hero(&mut w, arena::at(20, 10));
+            let beside = spawn_enemy(&mut w, (20 + dx) as u16, (10 + dy) as u16, 9);
+            spawn_enemy(&mut w, (20 + 2 * fx) as u16, (10 + 2 * fy) as u16, 1);
+            assert_eq!(auto_fight_target(&mut w), Some(beside));
+        }
+    }
+}
+
+/// Steps from every tile of the arena to the nearest one beside `foe`, walking
+/// around walls. `None` where no way leads.
+fn walks_to(map: &Map, foe: (u16, u16)) -> Vec<Option<u32>> {
+    let near = |x: u16, y: u16| x.abs_diff(foe.0) <= 1 && y.abs_diff(foe.1) <= 1;
+    let mut walks = vec![None; MAP_TILE_COUNT];
+    let mut queue = VecDeque::new();
+    for y in 0..MAP_HEIGHT {
+        for x in 0..MAP_WIDTH {
+            if near(x, y) && !map.blocks(x, y) {
+                walks[tile_index(x, y)] = Some(0);
+                queue.push_back((x, y));
+            }
+        }
+    }
+    while let Some((x, y)) = queue.pop_front() {
+        let so_far = walks[tile_index(x, y)].unwrap();
+        for (dx, dy) in DIRS {
+            let (nx, ny) = (i32::from(x) + dx, i32::from(y) + dy);
+            if !(0..i32::from(MAP_WIDTH)).contains(&nx) || !(0..i32::from(MAP_HEIGHT)).contains(&ny)
+            {
+                continue;
+            }
+            let (nx, ny) = (nx as u16, ny as u16);
+            if map.blocks(nx, ny) || walks[tile_index(nx, ny)].is_some() {
+                continue;
+            }
+            walks[tile_index(nx, ny)] = Some(so_far + 1);
+            queue.push_back((nx, ny));
+        }
+    }
+    walks
+}
+
+/// In any maze, each step brings you one tile nearer to striking, by the
+/// shortest way round. With no way round there is no step.
+#[test]
+fn a_fight_step_always_shortens_the_walk() {
+    use crate::common::arena;
+    use rand::Rng;
+    let (you_at, foe_at) = (arena::at(6, 6), arena::at(10, 8));
+    let (mut open, mut shut) = (0, 0);
+    for seed in 0..600 {
+        let mut dice = ChaCha12Rng::seed_from_u64(seed);
+        let mut w = arena::arena(1);
+        w.resource_mut::<Map>().tiles.fill(TileType::Wall);
+        for x in 1..=14 {
+            for y in 1..=12 {
+                if dice.gen_bool(0.4) {
+                    arena::set_tile(&mut w, arena::at(x, y), TileType::Room);
+                }
+            }
+        }
+        arena::set_tile(&mut w, you_at, TileType::Room);
+        arena::set_tile(&mut w, foe_at, TileType::Room);
+        let you = arena::hero(&mut w, you_at);
+        w.get_mut::<Viewshed>(you)
+            .unwrap()
+            .revealed_tiles
+            .insert_range(..);
+        let foe = spawn_enemy(&mut w, foe_at.x, foe_at.y, 5);
+        let walks = walks_to(w.resource::<Map>(), (foe_at.x, foe_at.y));
+
+        let step = fight_step(&mut w, foe);
+
+        let Some(before) = walks[tile_index(you_at.x, you_at.y)] else {
+            assert_eq!(step, None, "seed {seed}");
+            shut += 1;
+            continue;
+        };
+        let (dx, dy) = step.expect("a way leads there");
+        let to = tile_index(
+            you_at.x.wrapping_add_signed(dx),
+            you_at.y.wrapping_add_signed(dy),
+        );
+        assert_eq!(walks[to], Some(before - 1), "seed {seed}");
+        open += 1;
+    }
+    assert!(open > 50 && shut > 50, "{open} open, {shut} shut");
+}

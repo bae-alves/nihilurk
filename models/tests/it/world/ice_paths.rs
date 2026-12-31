@@ -198,3 +198,72 @@ fn a_cold_death_leaves_a_cube_only_where_there_was_a_body() {
         }
     }
 }
+
+/// Kicks a cube straight into a wall, so it breaks where it stood, and hands
+/// back what flew out of it: each bone's path, and the glyph it was drawn as.
+fn break_on_the_spot(w: &mut World, spot: Position) -> Vec<(Vec<Position>, char)> {
+    set_tile(w, at(spot.x + 1, spot.y), TileType::Wall);
+    let you = hero(w, at(spot.x - 1, spot.y));
+    let ice = cube(w, spot);
+    assert!(kick_ice_cube(w, you, ice));
+    let mut bones: Vec<(Vec<Position>, char)> = Vec::new();
+    for m in &w.resource::<Particles>().live {
+        if m.frames.len() != 2 {
+            continue;
+        }
+        if m.delay_ms == 0.0 {
+            bones.push((Vec::new(), m.frames[0].0));
+        }
+        bones.last_mut().unwrap().0.push(at(m.x, m.y));
+    }
+    bones
+}
+
+/// The cold comes out over every open tile round the cube and through no wall.
+#[test]
+fn a_broken_cube_breathes_cold_outward_over_open_floor() {
+    use models::constants::ice::VAPOR_RADIUS;
+    let mut w = with_effects(arena(1));
+    set_tile(&mut w, at(19, 9), TileType::Wall);
+    break_on_the_spot(&mut w, YOU);
+    let open = open_within(&w, YOU, VAPOR_RADIUS as u16);
+    assert_ripples_out(&motes(&w, 5), YOU, &open);
+}
+
+/// Bones fly straight out, tile by tile, on every heading, and the first wall
+/// stops them.
+#[test]
+fn a_broken_cube_throws_its_bones_straight_out_on_every_side() {
+    use models::constants::ice::BONE_SHARDS;
+    let spot = at(20, 10);
+    let mut headings = std::collections::HashSet::new();
+    for seed in 0..12 {
+        let mut w = with_effects(arena(1));
+        w.insert_resource(FxRng::new(seed));
+        let bones = break_on_the_spot(&mut w, spot);
+        assert_eq!(bones.len(), BONE_SHARDS);
+        for (path, _) in &bones {
+            let step = |a: Position, b: Position| {
+                (
+                    i32::from(b.x) - i32::from(a.x),
+                    i32::from(b.y) - i32::from(a.y),
+                )
+            };
+            let heading = step(spot, path[0]);
+            assert!(heading != (0, 0) && heading.0.abs() <= 1 && heading.1.abs() <= 1);
+            assert!(path.windows(2).all(|p| step(p[0], p[1]) == heading));
+            let map = w.resource::<Map>();
+            let flown = &path[..path.len() - 1];
+            assert!(
+                flown.iter().all(|p| !map.blocks(p.x, p.y)),
+                "through a wall"
+            );
+            headings.insert(heading);
+        }
+        assert!(
+            bones.windows(2).all(|b| b[0].1 != b[1].1),
+            "two alike in a row"
+        );
+    }
+    assert_eq!(headings.len(), 8, "{headings:?}");
+}

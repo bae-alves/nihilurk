@@ -116,3 +116,51 @@ pub fn hp(w: &World, e: Entity) -> i32 {
 pub fn pos(w: &World, e: Entity) -> Position {
     *w.get::<Position>(e).unwrap()
 }
+
+/// Every mote alive with `frames` keyframes, as its tile and its delay, in the
+/// order it was queued. The count is what tells one effect from another: a
+/// blast cycles five, a flying thing holds one.
+pub fn motes(w: &World, frames: usize) -> Vec<(Position, f32)> {
+    w.resource::<Particles>()
+        .live
+        .iter()
+        .filter(|m| m.frames.len() == frames)
+        .map(|m| (at(m.x, m.y), m.delay_ms))
+        .collect()
+}
+
+/// Checks that `blast` covers each of `tiles` once and opens outward from
+/// `center`: tiles equally far go together, and nearer ones go first.
+pub fn assert_ripples_out(blast: &[(Position, f32)], center: Position, tiles: &[Position]) {
+    let off = |p: Position| {
+        let (dx, dy) = (
+            i32::from(p.x) - i32::from(center.x),
+            i32::from(p.y) - i32::from(center.y),
+        );
+        dx * dx + dy * dy
+    };
+    let mut covered: Vec<(u16, u16)> = blast.iter().map(|(p, _)| (p.x, p.y)).collect();
+    let mut expected: Vec<(u16, u16)> = tiles.iter().map(|p| (p.x, p.y)).collect();
+    covered.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(covered, expected);
+    for &(a, a_opens) in blast {
+        for &(b, b_opens) in blast {
+            assert_eq!(
+                off(a).cmp(&off(b)),
+                a_opens.total_cmp(&b_opens),
+                "{a:?} and {b:?} open out of turn"
+            );
+        }
+    }
+}
+
+/// Every open tile at most `reach` from `center`, itself included.
+pub fn open_within(w: &World, center: Position, reach: u16) -> Vec<Position> {
+    let map = w.resource::<Map>();
+    let span = |c: u16, size: u16| c.saturating_sub(reach)..=(c + reach).min(size - 1);
+    span(center.y, MAP_HEIGHT)
+        .flat_map(|y| span(center.x, MAP_WIDTH).map(move |x| at(x, y)))
+        .filter(|p| !map.blocks(p.x, p.y))
+        .collect()
+}

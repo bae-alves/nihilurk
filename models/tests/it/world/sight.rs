@@ -13,6 +13,8 @@ const HERE: Position = Position { x: 20, y: 10 };
 const NEAR: Position = Position { x: 21, y: 10 };
 /// In the room, out of arm's reach.
 const ACROSS: Position = Position { x: 22, y: 12 };
+/// Straight down the room, out of arm's reach.
+const BELOW: Position = Position { x: 20, y: 12 };
 /// Buried in the rock.
 const BEYOND: Position = Position { x: 40, y: 10 };
 
@@ -219,7 +221,7 @@ fn a_trap_comes_to_light_by_its_own_rule_or_by_second_sight() {
         TrapReveal::Triggered,
     ];
     for reveal in styles {
-        for spot in [NEAR, ACROSS, BEYOND] {
+        for spot in [NEAR, ACROSS, BELOW, BEYOND] {
             for case in 0..8u32 {
                 let (second_sight, blind, known) = (case & 1 > 0, case & 2 > 0, case & 4 > 0);
                 let (mut w, you) = room();
@@ -258,5 +260,40 @@ fn a_trap_comes_to_light_by_its_own_rule_or_by_second_sight() {
                 assert_eq!(heard(&w, &line), found, "{label}");
             }
         }
+    }
+}
+
+/// A lit room is seen to its last corner, whatever its shape: every tile of it
+/// and everything that touches one.
+#[test]
+fn a_lit_room_of_any_shape_is_seen_to_its_walls_and_no_farther() {
+    let shapes: [Vec<Position>; 5] = [
+        (0..49).map(|i| at(17 + i % 7, 7 + i / 7)).collect(),
+        (6..=14).map(|y| at(20, y)).collect(),
+        (16..=24).map(|x| at(x, 10)).collect(),
+        (0..9).map(|i| at(16 + i, 6 + i)).collect(),
+        (0..9).map(|i| at(16 + i, 14 - i)).collect(),
+    ];
+    for shape in shapes {
+        let (mut w, you) = room();
+        w.resource_mut::<Map>().tiles.fill(TileType::Wall);
+        for &tile in &shape {
+            set_tile(&mut w, tile, TileType::Room);
+        }
+
+        look(&mut w, you);
+
+        let mut seen = w.get::<Viewshed>(you).unwrap().visible_tiles.clone();
+        seen.sort_unstable();
+        let touches = |x: u16, y: u16| {
+            shape
+                .iter()
+                .any(|p| p.x.abs_diff(x) <= 1 && p.y.abs_diff(y) <= 1)
+        };
+        let expected: Vec<(u16, u16)> = (0..MAP_WIDTH)
+            .flat_map(|x| (0..MAP_HEIGHT).map(move |y| (x, y)))
+            .filter(|&(x, y)| touches(x, y))
+            .collect();
+        assert_eq!(seen, expected);
     }
 }

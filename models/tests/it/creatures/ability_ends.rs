@@ -5,6 +5,7 @@
 use crate::common::arena::*;
 use crate::common::fixtures::trap_row;
 use bevy_ecs::prelude::*;
+use models::constants::monsters::VAMPIRE_MAX_HP_DRAIN;
 use models::*;
 
 /// The action behind the row `marker` arms.
@@ -113,7 +114,7 @@ fn a_draining_touch_pulls_hp_down_only_to_the_new_ceiling() {
             assert!(act(&mut w, Grant::of::<Vampiric>(), bat, Some(victim)));
 
             let f = w.get::<Fighter>(victim).unwrap();
-            assert!(f.max_hp < ceiling);
+            assert_eq!(f.max_hp, ceiling - VAMPIRE_MAX_HP_DRAIN);
             assert_eq!(f.hp, if full { f.max_hp } else { 1 });
             let line = match is_player {
                 true => strings::vampiric_drain_player().to_string(),
@@ -383,4 +384,43 @@ fn one_blow_sets_off_every_row_the_striker_carries() {
     let after = shape(&w);
     assert!(after.0 < before.0 && after.1 < before.1);
     assert_eq!(w.get::<ClampedBy>(you).map(|by| by.0), Some(beast));
+}
+
+/// A row that fires by itself speaks up only when it did something, and only
+/// to the player who wears it.
+#[test]
+fn a_passive_speaks_only_to_the_player_it_helped() {
+    for is_player in [true, false] {
+        for ailing in [true, false] {
+            let mut w = arena(1);
+            let bearer = match is_player {
+                true => hero(&mut w, at(10, 10)),
+                false => creature(&mut w, at(10, 10)),
+            };
+            lend(
+                &mut w,
+                bearer,
+                Grant::of::<Regenerates>(),
+                Lifetime::Permanent,
+            );
+            if ailing {
+                lend(
+                    &mut w,
+                    bearer,
+                    Grant::of::<Confused>(),
+                    Lifetime::Turns(999),
+                );
+            }
+            for _ in 0..200 {
+                ability_system(&mut w);
+            }
+            assert!(w.get::<Confused>(bearer).is_none());
+            assert_eq!(
+                heard(&w, strings::flavour_regenerates()),
+                is_player && ailing,
+                "{:?}",
+                said(&w)
+            );
+        }
+    }
 }

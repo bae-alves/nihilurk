@@ -2099,6 +2099,11 @@ mod tests {
         assert!(dir.path().join("deep").is_dir());
     }
 
+    #[test]
+    fn the_game_always_has_somewhere_to_keep_its_files() {
+        assert_ne!(data_dir(), PathBuf::new());
+    }
+
     /// A fresh file replaces a stale one, and never the directory standing
     /// where it should go.
     #[test]
@@ -2110,7 +2115,12 @@ mod tests {
 
         let dir = file("fresh-dir");
         std::fs::create_dir_all(dir.path().join("inside")).unwrap();
-        assert!(create_fresh(dir.path()).is_err());
+        let why = create_fresh(dir.path()).unwrap_err();
+        assert_ne!(
+            why.kind(),
+            std::io::ErrorKind::AlreadyExists,
+            "the error names the removal that failed, not the file still there"
+        );
         assert!(dir.path().join("inside").is_dir());
     }
 
