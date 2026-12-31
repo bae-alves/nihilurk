@@ -1126,7 +1126,7 @@ pub fn load_game(world: &mut World, path: impl AsRef<Path>) -> std::io::Result<(
         if es.player || es.mob.is_some() {
             em.insert(Blood);
         }
-        if es.item {
+        if es.item && !es.player {
             em.insert(Item);
         }
         if let Some(v) = es.value {
@@ -2164,6 +2164,23 @@ mod tests {
             assert_eq!(again.entities.len(), count);
             assert!(again.entities.iter().all(|e| e.content.is_some()));
         }
+    }
+
+    /// An item can be picked up, sunk or destroyed. The player cannot, whatever
+    /// the save says.
+    #[test]
+    fn a_player_saved_as_an_item_loads_as_a_player_only() {
+        let item = |entity: EntitySave<'static>| EntitySave {
+            item: true,
+            ..entity
+        };
+        let entities = vec![item(blank_player()), item(blank_entity())];
+        let bytes = encode(SAVE_VERSION, &blank_save(entities));
+        let mut w = load_bytes("player-item", &bytes).unwrap();
+        let mut items = w.query::<(Has<Player>, Has<Item>)>();
+        let mut marks: Vec<(bool, bool)> = items.iter(&w).collect();
+        marks.sort();
+        assert_eq!(marks, [(false, true), (true, false)]);
     }
 
     /// Using what is in a pack can destroy it, so the player is never in one.
