@@ -1,11 +1,13 @@
 //! The save file: what survives a round trip, and what deliberately does not.
 
 use crate::common;
+use crate::common::SaveFile;
 use crate::common::monster;
 
 use crate::common::fixtures::{spawn_named, spell_row};
 use bevy_ecs::prelude::*;
 use models::*;
+use rand::Rng;
 
 #[test]
 fn round_trip() {
@@ -444,4 +446,43 @@ fn a_disguised_xeroc_keeps_its_disguise_and_species_across_a_save() {
         .single(&w2);
     assert_eq!(n.what, name);
     assert_eq!(g.0.len(), grants);
+}
+
+/// `bytes` with one or two of them changed, lost or added.
+fn damaged(bytes: &[u8], dice: &mut ChaCha12Rng) -> Vec<u8> {
+    let mut out = bytes.to_vec();
+    for _ in 0..dice.gen_range(1..=2) {
+        let at = dice.gen_range(0..out.len());
+        match dice.gen_range(0..4) {
+            0 => out[at] = dice.r#gen(),
+            1 => out[at] ^= 1 << dice.gen_range(0..8),
+            2 => {
+                out.remove(at);
+            }
+            _ => out.insert(at, dice.r#gen()),
+        }
+    }
+    out
+}
+
+/// Whatever a disk or a stranger did to the file, the loader reads it or
+/// refuses it. `fuzz/` asks the same thing for hours.
+#[test]
+fn a_damaged_save_is_read_or_refused() {
+    let file = SaveFile::new("damaged");
+    let (mut run, _) = crate::common::fresh_run(11);
+    save_game(&mut run, file.path()).unwrap();
+    let whole = std::fs::read(file.path()).unwrap();
+    let (mut read, mut refused) = (0, 0);
+    for case in 0..1500 {
+        let bytes = damaged(&whole, &mut ChaCha12Rng::seed_from_u64(case));
+        std::fs::write(file.path(), bytes).unwrap();
+        let load = || load_game(&mut World::new(), file.path()).is_ok();
+        match std::panic::catch_unwind(load) {
+            Ok(true) => read += 1,
+            Ok(false) => refused += 1,
+            Err(_) => panic!("the loader panicked on case {case}"),
+        }
+    }
+    assert!(read > 50 && refused > 50, "{read} read, {refused} refused");
 }

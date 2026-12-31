@@ -1,0 +1,31 @@
+[package]
+name = "nihilurk-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Its own workspace: it needs a nightly compiler, and the game does not.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bevy_ecs = "0.12"
+models = { package = "nihilurk-models", path = "../models" }
+rand = "0.8"
+
+[[bin]]
+name = "load_save"
+path = "fuzz_targets/load_save.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "seeds"
+path = "seeds.rs"
+test = false
+doc = false
+bench = false

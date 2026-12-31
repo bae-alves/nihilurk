@@ -5,8 +5,9 @@ members = [
     "models",
     "strings"
 ]
-# A coverage tool, not part of the game. See du-paths/du.sh.
-exclude = ["du-paths"]
+# Test tools, not part of the game. See du-paths/du.sh and
+# fuzz/fuzz_targets/load_save.rs.
+exclude = ["du-paths", "fuzz"]
 
 [workspace.package]
 license = "GPL-3.0-or-later"
