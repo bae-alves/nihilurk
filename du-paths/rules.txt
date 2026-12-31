@@ -1,0 +1,51 @@
+# Paths no run can take, by function, each with the reason after `--`. `du.sh dump fn` prints node numbers.
+#   =hash    the graph the rule was written for; if the function changes, the rule is ignored and reported
+#   A>B      no run goes from A straight to B        A>B>C    nor along this whole chain
+#   A>B~C>D  nor along both chains, in that order    *A       A is never reached
+#   v:A:B    v set at A never reaches its use at B   pairs    too many paths: measure def-use pairs instead
+# After reviewing a changed function's rules, run `du.sh pin`.
+load_game =96ad952dc3693ec9 pairs -- 303 nodes; one Option branch per saved component, so 2^n paths
+hide_and_announce =ed397fa163fb59c5 pairs -- 79k simple paths
+stagger =e1166979481ded8e 5>9 -- the Mob was checked present at 1
+cure_one_condition =ca8b669340bbb3c0 0~5>8 0~9 -- row 0 (Blind) has an `after`; AFFLICTIONS has three rows, so the loop never ends on its first turn
+set_speed =1cc4b2f12c43fe23 5>6 -- shift_entity_speed, the one caller, already read the Speed
+speed_shift_message =01d51ef45e6ea4c5 5>9 6>10 7>10 12>16 12>19 12>21 12>23 12>24 12>25 12>27 13>19 13>21 13>23 13>24 13>25 13>27 14>19 14>21 14>23 14>24 14>25 14>27 -- a match tries its arms in order: a guard on a matching pattern always runs
+speed_shift_message =01d51ef45e6ea4c5 2~6>9 3~6>7 13>16>17 14>16>19 14>16>21 14>16>23 14>16>24 14>16>25 14>16>27 7>8~14 7>9~13>16 10~14>15 8~14>16 9~14>16 3~14 2~6>9 10~19 8~21 9~21 10~23 3~23 10~24 2~24 8~25 9~25 3~25 8~27 9~27 2~27 6>9~14 -- one path cannot read faster, is_player, wrapped or changed two ways; wrapped implies faster
+clear_player_conditions =715d14169334aa5d 24~31 32~38 -- both loops run over fixed tables of four and five rows
+batty_hop =34b1633dda05214c 7>13 -- the Position was read at 1
+fire =745f9dc3df64a971 1~18 0~13 11>13 *13 *14 *15 *16 *17 10~6>18 -- ABILITIES has many rows; only EachTurn rows carry a flavour and fire() never gets that moment; the last row shares its moment with no other
+fires_at =2040e0b29da64288 1>7 -- EachTurn never reaches fire()
+ability_system =be010f5c0ee55116 *14 2>2 8>2 10>2 14>2 16>2 17>2 19>2 13>14 0~6 2~6 -- the first and last rows are not EachTurn, and every EachTurn row has a flavour
+shift_entity_speed =94dcde4378f8732f 7>11 -- the guard only runs when faster is true, and (true, kind) comes next
+spring_trap =ad227f0b39a4febd 9>13 13>15~16>22 13>14~17>22 13>15~17>18 22>24~25>33 16>22~29>30 16>17~29>33 22>24~30>31 22>23~30>33 -- the Trap was read at 1; is_player, seen and always_spent each read one way per call
+go_off =86b2477cf583782f 1>3~4>5 1>2~4>11 -- `at` is Some or None for the whole call
+burst_of =2e2d8e4d7a5e8e57 7>9~10>19 7>9~13>15 7>8~13>14 22>23~25>32 22>25>26 38>45~45>46 38>39~45>50 7>9~38>45 29>32~38>39 7>9~29>32 23~41 26~41 11>19~22>25 11>19~25>32 -- caught implies seen and a victim; no cells means no victims; one palette, one victim list per call; an Ultimate burst never carries an element, and only it goes unannounced
+burst_cells =b9bd2dc20d1b6848 4>14 6>5 6>14 4~14 6~5 -- both loops run 2r+1 times, r >= 1
+teleport_effect =f29d0ae3f648e860 5>11~15>16 5>6~15>18 -- the Position is there both times or neither
+missile_flourish =cc69665d54f4b221 5>10 5~10 -- the flight is always six steps
+dart_effect =435ec75afb66b283 17>18~30>31 -- is_player reads one way per call
+kick_ice_cube =eae05fb96a91b51e 6>9~18>19 6>7~18>30 -- a target always stands somewhere
+fly_until_wall =db7cb243212ef060 8>18 -- FLIGHT_RANGE is above zero
+ray =197418213dda5144 2>12 2~10>12 -- a shard flies at least two tiles
+shatter =82b8050e1cfa62f7 9>17 10>10 10>17 9~17 -- the vapor square is at least 3x3
+ultimate_burst =5a272c241a55c325 4>5>6>7>11>12 4>11>12 -- nobody echoed, so there is no unlucky one
+burst_of =2e2d8e4d7a5e8e57 11>19~29>32 -- an echo is centred on a creature, so its own tile is open
+visibility_system =e372f11358d32bed 7>8 8>6 29>6 -- one player, and the early return already found their view dirty
+visibility_system =e372f11358d32bed 20~26 22>21 22>26 23>21 23>26 -- a view always holds at least the four tiles of a map corner, all of them on the map
+visible_from =56fe9fdb1b8f6aa9 4>4 4>9 3~9 -- the 3x3 loop always runs nine times
+flood_fill_room =9c0a875095b23065 4~7>8 0~7>8 2~7>8 10>5 -- the first tile out of the queue is the start itself; every tile has neighbours
+explode_waves =ac9424f2e088c4a3 5~13 6>6 6>13 -- both loops run over the whole map
+spiral_waves =1e25a2f21edc1a8b 12>28 5~28 8~28 9~28 13>26 17>24 13>14~26 27~14~26 26~18~24 -- the spiral starts short of the map, every leg is at least one tile and only the first is a single tile, and legs come in pairs
+chunk_into =978e5e0b0acdc7f2 1>2 -- the spiral always holds the reader's tile
+civil_from_days =54eb96bc1c7b8881 18~24 20~26 -- months 3 to 12 come from mp below 10, months 1 and 2 from the rest
+record_to::{closure#2} =8b7ca8a11101d04f *0 -- postcard cannot fail to write plain data into a Vec
+reveal_traps =e9bf69fb8128e06a 7>11>12>14 9>11>12>14 8>11>12>13 -- each clause settles the sum: blind means no, a tripped trap means yes
+all =848b950de87e3a8c 17>18 -- the refusal leaves through `?` before anything is bound
+has_clear_shot =88b759fedaa842bc 15>16>17>19 -- the line starts on the shooter's own tile
+SavedEffect::of =ce4c2e8675dd4f4f *7 -- effects_of leaves gear-lent effects out
+load_game =96ad952dc3693ec9 55>59 261>264 new_ents:76:134 retired:80:301 -- every layout has a way down; a trap row was checked before the loop; each of these two uses needs an entity, and the entity loops redefine the variable first
+file_safe::{closure#1} =48d13ad65219f826 1>6 2>6 -- a false clause runs the next one
+save_game::{closure#48}::{closure#2} =8b7ca8a11101d04f *0 -- needs the disk to fill between two writes
+handle_targeting_input =2aecf89936cc1428 15>22 15>24 15>26 15>28 15>30 15>33 15>36 15>39 10>43~43>59 14>43~43>44 14>43~59>62 27>43~43>44 27>43~59>60 27>43~62>63 29>43~43>44 29>43~59>60 29>43~62>63 32>43~43>44 32>43~59>60 32>43~62>63 35>43~43>44 35>43~59>60 35>43~62>63 38>43~43>44 38>43~59>60 38>43~62>63 41>43~43>44 41>43~59>60 41>43~62>63 23>43~43>44 23>43~59>60 23>43~62>64 23>43~63>66 25>43~43>44 25>43~59>60 25>43~62>64 25>43~63>66 12>43~43>44 12>43~59>60 12>43~62>64 12>43~63>64 21>43~43>44 21>43~59>60 21>43~62>64 21>43~63>64 21>43~66>67 42>43~43>44 42>43~59>60 42>43~62>64 42>43~63>64 42>43~66>67 -- each key sets exactly one of cancel, confirm, cycle or a direction, and that decides the exit
+open_tile_info =8d00e51f69b13925 0~11>12 1~11>12 0~14>15>16 1~14>15>16 2>15>17 -- the first block never needs a gap before it, and a block is never empty
+use_or_aim =985bb79b586418df 1>3>4>7 -- an item with no Ranged needs no reticle

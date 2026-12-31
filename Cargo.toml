@@ -5,6 +5,8 @@ members = [
     "models",
     "strings"
 ]
+# A coverage tool, not part of the game. See du-paths/du.sh.
+exclude = ["du-paths"]
 
 [workspace.package]
 license = "GPL-3.0-or-later"
